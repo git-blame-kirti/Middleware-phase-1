@@ -148,7 +148,7 @@
           - setBody:
               simple: ${exchangeProperty.sourceRecord}
           - to:
-              uri: freemarker:file:./employee.xml.ftl
+              uri: freemarker:file:./employee-{{contract.version}}.xml.ftl
           - convertBodyTo:
               type: java.lang.String
               charset: UTF-8
@@ -273,8 +273,12 @@
               simple: ${body[Designation]} == ${exchangeProperty.sourceRecord[designation]}
           - validate:
               simple: ${body[Status]} == ${exchangeProperty.sourceRecord[status]}
-          - validate:
-              simple: ${body[EmployeeCode]} == ${exchangeProperty.expectedEmployeeCode}
+          - choice:
+              when:
+              - simple: ${properties:contract.version} == 'v2'
+                steps:
+                - validate:
+                    simple: ${body[EmployeeCode]} == ${exchangeProperty.expectedEmployeeCode}
           - setProperty:
               name: stage
               constant: SOURCE_ACK
