@@ -1,0 +1,151 @@
+id,full_name,email,department_id,department_name,designation,status,sync_status
+1,Isaac Bakshi,isaac.bakshi1@mockcorp.example,6,Customer Support,Associate,ACTIVE,PENDING
+2,Anvi Konda,anvi.konda2@mockcorp.example,3,Human Resources,Analyst,ACTIVE,PENDING
+3,Udant Dewan,udant.dewan3@mockcorp.example,6,Customer Support,Associate,ACTIVE,PENDING
+4,Harsh Chahal,harsh.chahal4@mockcorp.example,5,Sales,Associate,ACTIVE,PENDING
+5,Pahal Balay,pahal.balay5@mockcorp.example,1,Engineering,Associate,ACTIVE,PENDING
+6,Ayushman Chander,ayushman.chander6@mockcorp.example,2,Finance,Senior Engineer,ACTIVE,PENDING
+7,Tejas Kaul,tejas.kaul7@mockcorp.example,5,Sales,Analyst,ACTIVE,PENDING
+8,Yashasvi Bala,yashasvi.bala8@mockcorp.example,6,Customer Support,Senior Engineer,ACTIVE,PENDING
+9,Rushil Saini,rushil.saini9@mockcorp.example,4,Operations,Senior Engineer,ACTIVE,PENDING
+10,Thomas Sen,thomas.sen10@mockcorp.example,1,Engineering,Manager,ACTIVE,PENDING
+11,Arunima Ahuja,arunima.ahuja11@mockcorp.example,6,Customer Support,Engineer,ACTIVE,PENDING
+12,Nathaniel Sami,nathaniel.sami12@mockcorp.example,2,Finance,Analyst,INACTIVE,PENDING
+13,Harini Mall,harini.mall13@mockcorp.example,3,Human Resources,Associate,ACTIVE,PENDING
+14,Nachiket Kale,nachiket.kale14@mockcorp.example,1,Engineering,Senior Analyst,ACTIVE,PENDING
+15,Gayathri Chaudry,gayathri.chaudry15@mockcorp.example,5,Sales,Senior Analyst,ACTIVE,PENDING
+16,George Rai,george.rai16@mockcorp.example,6,Customer Support,Engineer,ACTIVE,PENDING
+17,Gunbir Parmer,gunbir.parmer17@mockcorp.example,4,Operations,Associate,ACTIVE,PENDING
+18,Hemangini Lalla,hemangini.lalla18@mockcorp.example,6,Customer Support,Senior Engineer,ON_LEAVE,PENDING
+19,Caleb Sharaf,caleb.sharaf19@mockcorp.example,3,Human Resources,Senior Engineer,ACTIVE,PENDING
+20,Jeet Radhakrishnan,jeet.radhakrishnan20@mockcorp.example,1,Engineering,Associate,ACTIVE,PENDING
+21,Farhan Memon,farhan.memon21@mockcorp.example,3,Human Resources,Associate,ACTIVE,PENDING
+22,Janaki Handa,janaki.handa22@mockcorp.example,1,Engineering,Engineer,ACTIVE,PENDING
+23,Ekaraj Bath,ekaraj.bath23@mockcorp.example,6,Customer Support,Manager,ACTIVE,PENDING
+24,Vedant Mann,vedant.mann24@mockcorp.example,3,Human Resources,Senior Analyst,ACTIVE,PENDING
+25,Fariq Kaul,fariq.kaul25@mockcorp.example,3,Human Resources,Team Lead,ON_LEAVE,PENDING
+26,Harrison Rai,harrison.rai26@mockcorp.example,6,Customer Support,Associate,ACTIVE,PENDING
+27,Arunima Setty,arunima.setty27@mockcorp.example,2,Finance,Senior Engineer,ACTIVE,PENDING
+28,Janya Gaba,janya.gaba28@mockcorp.example,2,Finance,Engineer,ACTIVE,PENDING
+29,Kamala Pant,kamala.pant29@mockcorp.example,6,Customer Support,Team Lead,ACTIVE,PENDING
+30,Shaurya Loke,shaurya.loke30@mockcorp.example,6,Customer Support,Senior Analyst,ACTIVE,PENDING
+31,Ekbal Garg,ekbal.garg31@mockcorp.example,1,Engineering,Analyst,ACTIVE,PENDING
+32,Yash Gade,yash.gade32@mockcorp.example,3,Human Resources,Engineer,ACTIVE,PENDING
+33,Turvi Raghavan,turvi.raghavan33@mockcorp.example,2,Finance,Senior Engineer,ACTIVE,PENDING
+34,Anamika Kanda,anamika.kanda34@mockcorp.example,3,Human Resources,Analyst,ACTIVE,PENDING
+35,Ekta Bhalla,ekta.bhalla35@mockcorp.example,4,Operations,Team Lead,ACTIVE,PENDING
+36,Veer Balay,veer.balay36@mockcorp.example,3,Human Resources,Analyst,ACTIVE,PENDING
+37,Diya Rattan,diya.rattan37@mockcorp.example,5,Sales,Senior Engineer,ACTIVE,PENDING
+38,Amrita Bhatti,amrita.bhatti38@mockcorp.example,5,Sales,Engineer,ON_LEAVE,PENDING
+39,Siddharth Murty,siddharth.murty39@mockcorp.example,4,Operations,Senior Analyst,ACTIVE,PENDING
+40,Simon Tata,simon.tata40@mockcorp.example,2,Finance,Senior Engineer,ACTIVE,PENDING
+41,Meghana Shanker,meghana.shanker41@mockcorp.example,1,Engineering,Manager,ACTIVE,PENDING
+42,Luke Lanka,luke.lanka42@mockcorp.example,6,Customer Support,Analyst,ACTIVE,PENDING
+43,Liam Koshy,liam.koshy43@mockcorp.example,4,Operations,Senior Engineer,ACTIVE,PENDING
+44,Adya Sangha,adya.sangha44@mockcorp.example,4,Operations,Senior Engineer,INACTIVE,PENDING
+45,Mohini Pathak,mohini.pathak45@mockcorp.example,5,Sales,Senior Analyst,INACTIVE,PENDING
+46,Theodore Devi,theodore.devi46@mockcorp.example,1,Engineering,Team Lead,ACTIVE,PENDING
+47,Yashodhara Tak,yashodhara.tak47@mockcorp.example,6,Customer Support,Senior Engineer,ACTIVE,PENDING
+48,Gavin Batta,gavin.batta48@mockcorp.example,6,Customer Support,Senior Analyst,ACTIVE,PENDING
+49,Imaran Dua,imaran.dua49@mockcorp.example,4,Operations,Analyst,ACTIVE,PENDING
+50,Nathaniel Sami,nathaniel.sami50@mockcorp.example,6,Customer Support,Team Lead,ACTIVE,PENDING
+51,Devansh Rajan,devansh.rajan51@mockcorp.example,5,Sales,Manager,ACTIVE,PENDING
+52,Lakshmi Sidhu,lakshmi.sidhu52@mockcorp.example,1,Engineering,Manager,ACTIVE,PENDING
+53,Zayan Apte,zayan.apte53@mockcorp.example,6,Customer Support,Senior Engineer,ACTIVE,PENDING
+54,Ishwar Yadav,ishwar.yadav54@mockcorp.example,2,Finance,Senior Analyst,ACTIVE,PENDING
+55,Amara Oak,amara.oak55@mockcorp.example,5,Sales,Manager,ON_LEAVE,PENDING
+56,Isaac Memon,isaac.memon56@mockcorp.example,1,Engineering,Senior Engineer,ACTIVE,PENDING
+57,Radhika Dugar,radhika.dugar57@mockcorp.example,1,Engineering,Associate,ON_LEAVE,PENDING
+58,Sudiksha Aggarwal,sudiksha.aggarwal58@mockcorp.example,3,Human Resources,Analyst,ACTIVE,PENDING
+59,Adya Tella,adya.tella59@mockcorp.example,5,Sales,Associate,ACTIVE,PENDING
+60,Pranav Tripathi,pranav.tripathi60@mockcorp.example,4,Operations,Manager,ACTIVE,PENDING
+61,Hitesh Misra,hitesh.misra61@mockcorp.example,5,Sales,Manager,ACTIVE,PENDING
+62,Yashica Issac,yashica.issac62@mockcorp.example,6,Customer Support,Engineer,INACTIVE,PENDING
+63,Michael Prakash,michael.prakash63@mockcorp.example,2,Finance,Senior Analyst,ACTIVE,PENDING
+64,Neel Zacharia,neel.zacharia64@mockcorp.example,5,Sales,Engineer,INACTIVE,PENDING
+65,Aadi Naik,aadi.naik65@mockcorp.example,5,Sales,Manager,ACTIVE,PENDING
+66,Vrinda Bahl,vrinda.bahl66@mockcorp.example,2,Finance,Team Lead,ACTIVE,PENDING
+67,Isaac Patil,isaac.patil67@mockcorp.example,6,Customer Support,Team Lead,ACTIVE,PENDING
+68,Damyanti Khatri,damyanti.khatri68@mockcorp.example,5,Sales,Engineer,ACTIVE,PENDING
+69,Dalbir Khosla,dalbir.khosla69@mockcorp.example,2,Finance,Associate,ACTIVE,PENDING
+70,Farhan Chada,farhan.chada70@mockcorp.example,5,Sales,Senior Engineer,ACTIVE,PENDING
+71,Vedika Biswas,vedika.biswas71@mockcorp.example,2,Finance,Associate,ACTIVE,PENDING
+72,Jeremiah Dave,jeremiah.dave72@mockcorp.example,6,Customer Support,Associate,ACTIVE,PENDING
+73,Vaishnavi Gandhi,vaishnavi.gandhi73@mockcorp.example,1,Engineering,Manager,ACTIVE,PENDING
+74,Alka Wable,alka.wable74@mockcorp.example,5,Sales,Analyst,ACTIVE,PENDING
+75,Pallavi Kakar,pallavi.kakar75@mockcorp.example,4,Operations,Analyst,ACTIVE,PENDING
+76,Sai Muni,sai.muni76@mockcorp.example,6,Customer Support,Senior Engineer,ACTIVE,PENDING
+77,Mohini Prakash,mohini.prakash77@mockcorp.example,2,Finance,Manager,ACTIVE,PENDING
+78,Raksha Varughese,raksha.varughese78@mockcorp.example,4,Operations,Analyst,ACTIVE,PENDING
+79,Siya Dara,siya.dara79@mockcorp.example,6,Customer Support,Engineer,ACTIVE,PENDING
+80,Yug Kar,yug.kar80@mockcorp.example,4,Operations,Engineer,ACTIVE,PENDING
+81,Devansh Nigam,devansh.nigam81@mockcorp.example,1,Engineering,Team Lead,ACTIVE,PENDING
+82,Ansh Karpe,ansh.karpe82@mockcorp.example,6,Customer Support,Associate,ACTIVE,PENDING
+83,Thomas Amble,thomas.amble83@mockcorp.example,6,Customer Support,Senior Analyst,ACTIVE,PENDING
+84,Ekavir Bhargava,ekavir.bhargava84@mockcorp.example,1,Engineering,Analyst,ACTIVE,PENDING
+85,Veer Bir,veer.bir85@mockcorp.example,5,Sales,Engineer,ACTIVE,PENDING
+86,Azad Narayanan,azad.narayanan86@mockcorp.example,2,Finance,Senior Analyst,ACTIVE,PENDING
+87,Ekavir Varkey,ekavir.varkey87@mockcorp.example,1,Engineering,Engineer,ACTIVE,PENDING
+88,Wazir Mallick,wazir.mallick88@mockcorp.example,5,Sales,Associate,ACTIVE,PENDING
+89,Vedika Kala,vedika.kala89@mockcorp.example,5,Sales,Manager,ACTIVE,PENDING
+90,Kevin Solanki,kevin.solanki90@mockcorp.example,1,Engineering,Manager,ACTIVE,PENDING
+91,Xavier Solanki,xavier.solanki91@mockcorp.example,2,Finance,Engineer,ACTIVE,PENDING
+92,Niharika Gupta,niharika.gupta92@mockcorp.example,2,Finance,Manager,ACTIVE,PENDING
+93,Girindra Chatterjee,girindra.chatterjee93@mockcorp.example,1,Engineering,Analyst,ACTIVE,PENDING
+94,Raagini Pandya,raagini.pandya94@mockcorp.example,4,Operations,Senior Analyst,ON_LEAVE,PENDING
+95,Pallavi Roy,pallavi.roy95@mockcorp.example,4,Operations,Senior Analyst,ACTIVE,PENDING
+96,Unni Bhagat,unni.bhagat96@mockcorp.example,6,Customer Support,Manager,ACTIVE,PENDING
+97,Guneet Bhat,guneet.bhat97@mockcorp.example,6,Customer Support,Engineer,ACTIVE,PENDING
+98,Neha Nori,neha.nori98@mockcorp.example,3,Human Resources,Analyst,INACTIVE,PENDING
+99,Ikbal Kothari,ikbal.kothari99@mockcorp.example,5,Sales,Team Lead,ACTIVE,PENDING
+100,Rehaan Gupta,rehaan.gupta100@mockcorp.example,6,Customer Support,Senior Analyst,ACTIVE,PENDING
+101,Saumya Dey,saumya.dey101@mockcorp.example,5,Sales,Engineer,ACTIVE,PENDING
+102,Pahal Goswami,pahal.goswami102@mockcorp.example,5,Sales,Analyst,ACTIVE,PENDING
+103,Arya Shere,arya.shere103@mockcorp.example,5,Sales,Associate,ACTIVE,PENDING
+104,Zaid Borra,zaid.borra104@mockcorp.example,1,Engineering,Senior Engineer,ACTIVE,PENDING
+105,Saanvi Chaudhari,saanvi.chaudhari105@mockcorp.example,2,Finance,Engineer,ACTIVE,PENDING
+106,Chandresh Zachariah,chandresh.zachariah106@mockcorp.example,5,Sales,Analyst,ACTIVE,PENDING
+107,Alexander Chander,alexander.chander107@mockcorp.example,1,Engineering,Senior Engineer,ACTIVE,PENDING
+108,Warjas Ganesan,warjas.ganesan108@mockcorp.example,6,Customer Support,Senior Engineer,ACTIVE,PENDING
+109,Niharika Sunder,niharika.sunder109@mockcorp.example,3,Human Resources,Senior Analyst,ACTIVE,PENDING
+110,Vasana Kala,vasana.kala110@mockcorp.example,6,Customer Support,Senior Analyst,ACTIVE,PENDING
+111,Nandini Bhargava,nandini.bhargava111@mockcorp.example,4,Operations,Analyst,ACTIVE,PENDING
+112,Nitesh Raghavan,nitesh.raghavan112@mockcorp.example,3,Human Resources,Engineer,ACTIVE,PENDING
+113,Aarnav Ramakrishnan,aarnav.ramakrishnan113@mockcorp.example,1,Engineering,Associate,ACTIVE,PENDING
+114,Alka Sha,alka.sha114@mockcorp.example,5,Sales,Associate,ACTIVE,PENDING
+115,Bhavika Sampath,bhavika.sampath115@mockcorp.example,2,Finance,Senior Engineer,ACTIVE,PENDING
+116,Vidhi Dubey,vidhi.dubey116@mockcorp.example,3,Human Resources,Associate,ACTIVE,PENDING
+117,Ranveer Minhas,ranveer.minhas117@mockcorp.example,3,Human Resources,Senior Analyst,ACTIVE,PENDING
+118,Teerth Bhardwaj,teerth.bhardwaj118@mockcorp.example,5,Sales,Team Lead,ACTIVE,PENDING
+119,Darsh Murthy,darsh.murthy119@mockcorp.example,6,Customer Support,Senior Engineer,ACTIVE,PENDING
+120,Dakshesh Bedi,dakshesh.bedi120@mockcorp.example,5,Sales,Senior Analyst,ON_LEAVE,PENDING
+121,Vansha Thakkar,vansha.thakkar121@mockcorp.example,1,Engineering,Analyst,ACTIVE,PENDING
+122,Nakul Bhandari,nakul.bhandari122@mockcorp.example,1,Engineering,Team Lead,ACTIVE,PENDING
+123,Yashoda Buch,yashoda.buch123@mockcorp.example,3,Human Resources,Senior Analyst,ACTIVE,PENDING
+124,Quincy Biswas,quincy.biswas124@mockcorp.example,6,Customer Support,Senior Analyst,ACTIVE,PENDING
+125,Ekansh Keer,ekansh.keer125@mockcorp.example,6,Customer Support,Manager,ACTIVE,PENDING
+126,Netra Dar,netra.dar126@mockcorp.example,4,Operations,Senior Analyst,ON_LEAVE,PENDING
+127,Yatin Baral,yatin.baral127@mockcorp.example,1,Engineering,Associate,ACTIVE,PENDING
+128,Finn Saini,finn.saini128@mockcorp.example,3,Human Resources,Associate,ACTIVE,PENDING
+129,Diya Lal,diya.lal129@mockcorp.example,2,Finance,Team Lead,INACTIVE,PENDING
+130,Samarth Murthy,samarth.murthy130@mockcorp.example,2,Finance,Team Lead,ACTIVE,PENDING
+131,William Lanka,william.lanka131@mockcorp.example,6,Customer Support,Engineer,ACTIVE,PENDING
+132,Meghana Deep,meghana.deep132@mockcorp.example,1,Engineering,Associate,INACTIVE,PENDING
+133,Charita Shankar,charita.shankar133@mockcorp.example,6,Customer Support,Analyst,ACTIVE,PENDING
+134,Diya Bora,diya.bora134@mockcorp.example,3,Human Resources,Senior Engineer,ACTIVE,PENDING
+135,Aditya Shanker,aditya.shanker135@mockcorp.example,4,Operations,Analyst,ACTIVE,PENDING
+136,Harish Borah,harish.borah136@mockcorp.example,3,Human Resources,Manager,INACTIVE,PENDING
+137,Tanay Toor,tanay.toor137@mockcorp.example,1,Engineering,Senior Analyst,ACTIVE,PENDING
+138,Alka Deo,alka.deo138@mockcorp.example,2,Finance,Team Lead,ACTIVE,PENDING
+139,Ikshita Biswas,ikshita.biswas139@mockcorp.example,5,Sales,Manager,ACTIVE,PENDING
+140,Yash Pingle,yash.pingle140@mockcorp.example,5,Sales,Team Lead,ACTIVE,PENDING
+141,Bhavani Dugar,bhavani.dugar141@mockcorp.example,2,Finance,Manager,ACTIVE,PENDING
+142,Raksha Mittal,raksha.mittal142@mockcorp.example,2,Finance,Engineer,ACTIVE,PENDING
+143,Abhiram Mistry,abhiram.mistry143@mockcorp.example,6,Customer Support,Senior Analyst,ACTIVE,PENDING
+144,Hemang Desai,hemang.desai144@mockcorp.example,4,Operations,Manager,ACTIVE,PENDING
+145,Aishani D’Alia,aishani.dalia145@mockcorp.example,6,Customer Support,Manager,ACTIVE,PENDING
+146,Hredhaan Dugal,hredhaan.dugal146@mockcorp.example,2,Finance,Manager,ACTIVE,PENDING
+147,Anita Manda,anita.manda147@mockcorp.example,4,Operations,Manager,ACTIVE,PENDING
+148,Shivansh Oza,shivansh.oza148@mockcorp.example,4,Operations,Analyst,ACTIVE,PENDING
+149,Samar Lalla,samar.lalla149@mockcorp.example,4,Operations,Senior Analyst,ACTIVE,PENDING
+150,Yashasvi Suresh,yashasvi.suresh150@mockcorp.example,2,Finance,Analyst,ACTIVE,PENDING

@@ -1,0 +1,18 @@
+PASS CSV CRLF and quoted fields
+PASS CSV escaped quote and newline
+PASS CSV UTF8 BOM
+PASS CSV no terminal newline
+PASS CSV empty batch
+PASS CSV malformed quotes
+PASS CSV malformed columns
+PASS CSV altered header
+PASS CSV closed quote rejects trailing text
+PASS Validation normalizes hours
+PASS Validation rejects impossible calendar date
+PASS Validation rejects timezone/time range
+PASS Validation rejects reversed timestamps
+PASS Validation rejects inconsistent hours
+PASS Validation rejects unsafe or negative IDs
+PASS Validation rejects invalid email
+PASS Validation rejects zero version
+17 JavaScript contract tests passed

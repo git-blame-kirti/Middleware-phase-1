@@ -1,0 +1,47 @@
+<?xml version="1.0" ?>
+<sequence xmlns="http://ws.apache.org/ns/synapse" name="wso2-batch-row-loop" onError="wso2-fault">
+  <filter xpath="number($ctx:batch.index) &lt; number($ctx:batch.chunk.end)">
+    <then>
+      <script language="js" key="wso2-flow-js" function="nextRow"/>
+      <filter xpath="$ctx:record.ok = 'true'">
+        <then>
+          <class name="lab.wso2.Operations">
+            <property name="action" value="capture"/>
+          </class>
+          <class name="lab.wso2.HttpExchange"/>
+          <script language="js" key="wso2-flow-js" function="rowDelivered"/>
+          <filter xpath="$ctx:record.ok = 'true'">
+            <then>
+              <class name="lab.wso2.HttpExchange"/>
+              <script language="js" key="wso2-flow-js" function="rowReadback"/>
+              <filter xpath="$ctx:record.ok = 'true'">
+                <then>
+                  <class name="lab.wso2.Operations">
+                    <property name="action" value="capture"/>
+                  </class>
+                </then>
+                <else/>
+              </filter>
+            </then>
+            <else/>
+          </filter>
+        </then>
+        <else/>
+      </filter>
+      <filter xpath="$ctx:row.ackable = 'true'">
+        <then>
+          <script language="js" key="wso2-flow-js" function="rowAcknowledge"/>
+          <class name="lab.wso2.HttpExchange"/>
+          <script language="js" key="wso2-flow-js" function="rowAck"/>
+        </then>
+        <else/>
+      </filter>
+      <class name="lab.wso2.Operations">
+        <property name="action" value="record"/>
+      </class>
+      <script language="js" key="wso2-flow-js" function="collectRow"/>
+      <sequence key="wso2-batch-row-loop"/>
+    </then>
+    <else/>
+  </filter>
+</sequence>

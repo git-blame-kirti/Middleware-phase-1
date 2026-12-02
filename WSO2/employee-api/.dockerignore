@@ -1,0 +1,13 @@
+.git
+.venv
+**/__pycache__
+**/.pytest_cache
+.env
+.env.wso2
+integrations/wso2/evidence
+integrations/wso2/state
+integrations/wso2/build
+integrations/wso2/verification
+integrations/camel/evidence
+change_management/evidence
+destination/state

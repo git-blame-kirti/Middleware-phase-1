@@ -1,0 +1,59 @@
+<?xml version="1.0" ?>
+<sequence xmlns="http://ws.apache.org/ns/synapse" name="wso2-batch" onError="wso2-fault">
+  <class name="lab.wso2.Operations">
+    <property name="action" value="start"/>
+  </class>
+  <filter xpath="$ctx:run.accepted = 'true'">
+    <then>
+      <property name="contract.inspect" value="true"/>
+      <sequence key="wso2-employee-contract"/>
+      <script language="js" key="wso2-flow-js" function="batchExtract"/>
+      <class name="lab.wso2.HttpExchange"/>
+      <script language="js" key="wso2-flow-js" function="batchParse"/>
+      <filter xpath="$ctx:batch.valid = 'true'">
+        <then>
+          <class name="lab.wso2.Operations">
+            <property name="action" value="capture"/>
+          </class>
+          <sequence key="wso2-batch-loop"/>
+          <script language="js" key="wso2-flow-js" function="batchReport"/>
+        </then>
+        <else/>
+      </filter>
+      <class name="lab.wso2.Operations">
+        <property name="action" value="finish"/>
+      </class>
+      <script language="js" key="wso2-flow-js" function="respondRun"/>
+      <property name="messageType" value="application/json" scope="axis2"/>
+      <filter xpath="$ctx:run.trigger = 'SCHEDULED'">
+        <then>
+          <drop/>
+        </then>
+        <else>
+          <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+          <property name="messageType" value="application/json" scope="axis2"/>
+          <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+          <respond/>
+        </else>
+      </filter>
+    </then>
+    <else>
+      <filter xpath="$ctx:run.trigger = 'SCHEDULED'">
+        <then>
+          <drop/>
+        </then>
+        <else>
+          <payloadFactory media-type="json">
+            <format>{"detail":"Runtime busy or maintenance enabled"}</format>
+            <args/>
+          </payloadFactory>
+          <property name="HTTP_SC" value="409" scope="axis2"/>
+          <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+          <property name="messageType" value="application/json" scope="axis2"/>
+          <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+          <respond/>
+        </else>
+      </filter>
+    </else>
+  </filter>
+</sequence>

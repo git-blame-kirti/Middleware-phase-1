@@ -1,0 +1,6 @@
+Command: python -m pytest destination/tests frontend/tests -q --disable-warnings
+Result: 29 passed in 0.93s
+Python compileall: passed
+Node --check (frontend script): passed
+PyYAML parse and structural assertions: passed
+Live Camel/Groovy/FreeMarker/PostgreSQL/SMTP/Windows/browser: not executed

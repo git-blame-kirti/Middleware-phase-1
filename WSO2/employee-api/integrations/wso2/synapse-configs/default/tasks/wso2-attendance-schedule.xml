@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<task xmlns="http://ws.apache.org/ns/synapse" name="wso2-attendance-schedule" class="org.apache.synapse.startup.tasks.MessageInjector" group="synapse.simple.quartz">
+  <trigger interval="300"/>
+  <property xmlns:t="http://www.wso2.org/products/wso2commons/tasks" name="injectTo" value="sequence"/>
+  <property xmlns:t="http://www.wso2.org/products/wso2commons/tasks" name="sequenceName" value="wso2-scheduled"/>
+  <property xmlns:t="http://www.wso2.org/products/wso2commons/tasks" name="message">
+    <tick xmlns=""/>
+  </property>
+</task>

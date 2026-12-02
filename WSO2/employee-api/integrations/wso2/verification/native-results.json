@@ -1,0 +1,207 @@
+{
+  "checks": [
+    {
+      "name": "Startup does not run a batch",
+      "status": "PASS"
+    },
+    {
+      "name": "Operator API rejects unauthenticated requests",
+      "status": "PASS"
+    },
+    {
+      "name": "Invalid employee ID rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "Invalid recovery ID rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "Employee end-to-end sync",
+      "status": "PASS",
+      "detail": "c362e48f-4cdd-47c7-b2b5-bc823c6385ab"
+    },
+    {
+      "name": "Response does not expose control key",
+      "status": "PASS"
+    },
+    {
+      "name": "Evidence is readable by the shared group",
+      "status": "PASS"
+    },
+    {
+      "name": "Duplicate employee safely replayed",
+      "status": "PASS",
+      "detail": "a5f32d11-077e-4b72-b309-ca697a562531"
+    },
+    {
+      "name": "Employee incident 12: SUCCESS, 3 attempts",
+      "status": "PASS",
+      "detail": {
+        "run_id": "709ab20f-1bdf-4f8e-a98d-b5681cb932bd",
+        "http_codes": [
+          503,
+          503,
+          201
+        ]
+      }
+    },
+    {
+      "name": "Employee incident 13: SUCCESS, 2 attempts",
+      "status": "PASS",
+      "detail": {
+        "run_id": "6756604f-f820-46f8-bd06-9f411837678f",
+        "http_codes": [
+          401,
+          201
+        ]
+      }
+    },
+    {
+      "name": "Employee incident 14: FAILED, 1 attempts",
+      "status": "PASS",
+      "detail": {
+        "run_id": "b3d75f5d-4091-44bf-919e-59958e8901c7",
+        "http_codes": [
+          422
+        ]
+      }
+    },
+    {
+      "name": "Employee incident 15: FAILED, 3 attempts",
+      "status": "PASS",
+      "detail": {
+        "run_id": "755167a8-df3a-4b21-80e6-9aaba2043fae",
+        "http_codes": [
+          503,
+          503,
+          503
+        ]
+      }
+    },
+    {
+      "name": "Employee 14 recovers and clears dead letter",
+      "status": "PASS",
+      "detail": "77dd6e85-b8dc-46fa-b4fd-71605e8f747e"
+    },
+    {
+      "name": "Employee 15 recovers and clears dead letter",
+      "status": "PASS",
+      "detail": "bb0cd1e8-1b88-4dc4-8b5c-de3071bd2c80"
+    },
+    {
+      "name": "50-row batch isolates bad rows",
+      "status": "PASS",
+      "detail": {
+        "run_id": "67ada03f-bc7c-4894-a0d2-a97fff7e2cdd",
+        "summary": {
+          "extracted": 50,
+          "processed": 50,
+          "created": 48,
+          "updated": 0,
+          "already_applied": 0,
+          "rejected": 1,
+          "conflicts": 0,
+          "failed": 1
+        }
+      }
+    },
+    {
+      "name": "Attendance 4 targeted recovery",
+      "status": "PASS",
+      "detail": "885d142f-7e6e-49c9-a676-ac0f11a485e4"
+    },
+    {
+      "name": "Attendance 5 targeted recovery",
+      "status": "PASS",
+      "detail": "ef61cdd5-d4ef-478c-84de-d7a60ca96a17"
+    },
+    {
+      "name": "Lost source acknowledgement safely replayed",
+      "status": "PASS",
+      "detail": "70de710f-2550-426c-ad37-e49173bc303d"
+    },
+    {
+      "name": "New source version updates existing attendance",
+      "status": "PASS",
+      "detail": "46de41e8-fc4c-4591-859a-7709bc36c54e"
+    },
+    {
+      "name": "Connection outage receives three attempts",
+      "status": "PASS",
+      "detail": "5a7a2355-3a92-4662-9848-797bbf9ec356"
+    },
+    {
+      "name": "Restored service recovers",
+      "status": "PASS",
+      "detail": "c0e3744c-51eb-487c-98d8-3f147646f84b"
+    },
+    {
+      "name": "Simultaneous runs cannot overlap",
+      "status": "PASS",
+      "detail": [
+        200,
+        409
+      ]
+    },
+    {
+      "name": "Repeatable acceptance suite passes",
+      "status": "PASS"
+    },
+    {
+      "name": "Queued notifications reach actual SMTP inbox",
+      "status": "PASS",
+      "detail": {
+        "captured_messages": 5
+      }
+    },
+    {
+      "name": "Final runtime starts with scheduling disabled",
+      "status": "PASS"
+    },
+    {
+      "name": "Notification receipts survive restart",
+      "status": "PASS",
+      "detail": {
+        "captured_messages": 0
+      }
+    },
+    {
+      "name": "Console DOM and live API interactions pass",
+      "status": "PASS",
+      "detail": "PASS All three service health cards\nPASS Navigation and all four functional views\nPASS Console command triggers live MI sync\nPASS Evidence content and dialog controls (dialog API shim)\nPASS No JavaScript runtime errors"
+    },
+    {
+      "name": "Python regression suite passes",
+      "status": "PASS",
+      "detail": "88 passed, 2 warnings in 1.32s"
+    },
+    {
+      "name": "JavaScript contract suite passes",
+      "status": "PASS",
+      "detail": "17 JavaScript contract tests passed"
+    },
+    {
+      "name": "Native 300-second scheduler completes a batch",
+      "status": "PASS",
+      "detail": {
+        "run_id": "acaf4bcd-3664-43bc-b888-09b7c38a6920",
+        "summary": {
+          "extracted": 50,
+          "processed": 50,
+          "created": 50,
+          "updated": 0,
+          "already_applied": 0,
+          "rejected": 0,
+          "conflicts": 0,
+          "failed": 0
+        }
+      }
+    },
+    {
+      "name": "Restart retains evidence and resets scheduler disabled",
+      "status": "PASS"
+    }
+  ],
+  "time": 1796091877.5533264
+}

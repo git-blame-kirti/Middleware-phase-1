@@ -1,0 +1,50 @@
+# Employee API stack (mock SOURCE system). Everything here is synthetic.
+#
+#   docker network create mweval          # only if the mocks stack is not running (harmless if it exists)
+#   docker compose up -d employee-db       # just the database (run the API on your laptop with uvicorn)
+#   docker compose up -d --build           # database + API container
+#
+#   Postgres from your laptop : localhost:5433  (user hr_user / password hr_pass / db hr_db)
+#   API from your laptop      : http://localhost:8000   (Swagger UI: /docs)
+#   From another container    : employee-db:5432 and http://employee-api:8000   (network "mweval")
+services:
+  employee-db:
+    image: postgres:16
+    container_name: employee-db
+    environment:
+      POSTGRES_USER: hr_user
+      POSTGRES_PASSWORD: hr_pass
+      POSTGRES_DB: hr_db
+    ports: ["5433:5432"]
+    volumes:
+      - employee_pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hr_user -d hr_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [mweval]
+
+  employee-api:
+    build: .
+    container_name: employee-api
+    depends_on:
+      employee-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://hr_user:hr_pass@employee-db:5432/hr_db
+      JWT_SECRET: dev-only-secret-change-me-32-chars-minimum!!
+      TOKEN_TTL_SECONDS: "600"
+      CLIENT_ID: mweval
+      CLIENT_SECRET: secret
+    ports: ["8000:8000"]
+    networks: [mweval]
+
+volumes:
+  employee_pgdata:
+
+networks:
+  mweval:
+    external: true
+    name: mweval

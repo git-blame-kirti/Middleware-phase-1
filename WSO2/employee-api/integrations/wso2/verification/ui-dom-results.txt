@@ -1,0 +1,5 @@
+PASS All three service health cards
+PASS Navigation and all four functional views
+PASS Console command triggers live MI sync
+PASS Evidence content and dialog controls (dialog API shim)
+PASS No JavaScript runtime errors

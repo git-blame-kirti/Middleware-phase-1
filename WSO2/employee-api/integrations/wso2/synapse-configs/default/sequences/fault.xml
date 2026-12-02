@@ -1,0 +1,14 @@
+<?xml version="1.0" ?>
+<sequence xmlns="http://ws.apache.org/ns/synapse" name="fault">
+  <log level="custom">
+    <property name="status" value="UNHANDLED_RUNTIME_FAULT"/>
+    <property name="code" expression="$ctx:ERROR_CODE"/>
+  </log>
+  <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+  <property name="HTTP_SC" scope="axis2" value="500"/>
+  <payloadFactory media-type="json">
+    <format>{&quot;detail&quot;:&quot;Runtime fault; inspect server logs&quot;}</format>
+    <args/>
+  </payloadFactory>
+  <respond/>
+</sequence>

@@ -1,0 +1,6 @@
+evidence
+state
+verification
+build
+**/__pycache__
+**/.pytest_cache

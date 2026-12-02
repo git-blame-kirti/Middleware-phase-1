@@ -1,0 +1,21 @@
+<?xml version="1.0" ?>
+<sequence xmlns="http://ws.apache.org/ns/synapse" name="wso2-fault">
+  <script language="js" key="wso2-flow-js" function="fatal"/>
+  <class name="lab.wso2.Operations">
+    <property name="action" value="finish"/>
+  </class>
+  <script language="js" key="wso2-flow-js" function="respondRun"/>
+  <property name="messageType" value="application/json" scope="axis2"/>
+  <filter xpath="$ctx:run.trigger != 'SCHEDULED'">
+    <then>
+      <property name="HTTP_SC" value="500" scope="axis2"/>
+      <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+      <property name="messageType" value="application/json" scope="axis2"/>
+      <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+      <respond/>
+    </then>
+    <else>
+      <drop/>
+    </else>
+  </filter>
+</sequence>

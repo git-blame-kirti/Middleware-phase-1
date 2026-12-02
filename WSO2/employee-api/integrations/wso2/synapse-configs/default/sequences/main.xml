@@ -1,0 +1,10 @@
+<?xml version="1.0" ?>
+<sequence xmlns="http://ws.apache.org/ns/synapse" name="main">
+  <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+  <property name="HTTP_SC" scope="axis2" value="404"/>
+  <payloadFactory media-type="json">
+    <format>{&quot;detail&quot;:&quot;Unknown integration endpoint&quot;}</format>
+    <args/>
+  </payloadFactory>
+  <respond/>
+</sequence>

@@ -1,0 +1,71 @@
+<?xml version="1.0" ?>
+<sequence xmlns="http://ws.apache.org/ns/synapse" name="wso2-employee" onError="wso2-fault">
+  <script language="js" key="wso2-flow-js" function="employeeRead"/>
+  <class name="lab.wso2.HttpExchange"/>
+  <script language="js" key="wso2-flow-js" function="employeeSource"/>
+  <filter xpath="$ctx:record.ok = 'true'">
+    <then>
+      <class name="lab.wso2.Operations">
+        <property name="action" value="capture"/>
+      </class>
+      <sequence key="wso2-employee-contract"/>
+      <filter xpath="$ctx:record.ok = 'true'">
+        <then>
+          <script language="js" key="wso2-flow-js" function="employeeXml"/>
+          <class name="lab.wso2.Operations">
+            <property name="action" value="capture"/>
+          </class>
+          <class name="lab.wso2.HttpExchange"/>
+          <script language="js" key="wso2-flow-js" function="employeeDelivered"/>
+          <filter xpath="$ctx:record.ok = 'true'">
+            <then>
+              <class name="lab.wso2.HttpExchange"/>
+              <script language="js" key="wso2-flow-js" function="employeeReadback"/>
+              <filter xpath="$ctx:record.ok = 'true'">
+                <then>
+                  <class name="lab.wso2.Operations">
+                    <property name="action" value="capture"/>
+                  </class>
+                  <class name="lab.wso2.HttpExchange"/>
+                  <script language="js" key="wso2-flow-js" function="employeeAck"/>
+                </then>
+                <else/>
+              </filter>
+            </then>
+            <else/>
+          </filter>
+        </then>
+        <else/>
+      </filter>
+    </then>
+    <else/>
+  </filter>
+  <filter xpath="$ctx:record.ok != 'true'">
+    <then>
+      <script language="js" key="wso2-flow-js" function="employeeFailureAck"/>
+      <class name="lab.wso2.HttpExchange"/>
+    </then>
+    <else/>
+  </filter>
+  <class name="lab.wso2.Operations">
+    <property name="action" value="record"/>
+  </class>
+  <script language="js" key="wso2-flow-js" function="employeeReport"/>
+  <class name="lab.wso2.Operations">
+    <property name="action" value="finish"/>
+  </class>
+  <script language="js" key="wso2-flow-js" function="respondRun"/>
+  <property name="messageType" value="application/json" scope="axis2"/>
+  <filter xpath="$ctx:record.ok != 'true'">
+    <then>
+      <property name="HTTP_SC" value="502" scope="axis2"/>
+    </then>
+    <else>
+      <property name="HTTP_SC" value="200" scope="axis2"/>
+    </else>
+  </filter>
+  <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+  <property name="messageType" value="application/json" scope="axis2"/>
+  <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+  <respond/>
+</sequence>

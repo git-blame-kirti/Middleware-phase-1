@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="NonEmpty"><xs:restriction base="xs:string"><xs:minLength value="1"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="EmployeeStatus"><xs:restriction base="xs:string"><xs:enumeration value="ACTIVE"/><xs:enumeration value="INACTIVE"/><xs:enumeration value="ON_LEAVE"/></xs:restriction></xs:simpleType>
+  <xs:element name="EmployeeRecord"><xs:complexType><xs:sequence>
+    <xs:element name="EmployeeId" type="xs:positiveInteger"/>
+    <xs:element name="FullName" type="NonEmpty"/>
+    <xs:element name="Email" type="NonEmpty"/>
+    <xs:element name="Department" type="NonEmpty"/>
+    <xs:element name="Designation" type="NonEmpty"/>
+    <xs:element name="Status" type="EmployeeStatus"/>
+  </xs:sequence></xs:complexType></xs:element>
+</xs:schema>

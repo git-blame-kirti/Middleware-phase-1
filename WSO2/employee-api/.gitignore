@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+
+change_management/evidence/
+
+# Isolated WSO2 runtime data and generated local secrets
+.env.wso2
+integrations/wso2/evidence/
+integrations/wso2/state/
+integrations/wso2/build/

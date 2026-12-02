@@ -1,0 +1,11 @@
+<?xml version="1.0" ?>
+<sequence xmlns="http://ws.apache.org/ns/synapse" name="wso2-batch-loop" onError="wso2-fault">
+  <filter xpath="number($ctx:batch.index) &lt; number($ctx:batch.count)">
+    <then>
+      <script language="js" key="wso2-flow-js" function="chunkStart"/>
+      <sequence key="wso2-batch-row-loop"/>
+      <sequence key="wso2-batch-loop"/>
+    </then>
+    <else/>
+  </filter>
+</sequence>

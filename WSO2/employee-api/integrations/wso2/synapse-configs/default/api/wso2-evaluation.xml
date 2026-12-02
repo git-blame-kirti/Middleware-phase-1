@@ -1,0 +1,234 @@
+<?xml version="1.0" ?>
+<api xmlns="http://ws.apache.org/ns/synapse" name="wso2-evaluation" context="/wso2">
+  <resource methods="GET" uri-template="/health">
+    <inSequence>
+      <payloadFactory media-type="json">
+        <format>{"status":"UP","runtime":"WSO2 MI","version":"4.5.0"}</format>
+        <args/>
+      </payloadFactory>
+      <property name="HTTP_SC" value="200" scope="axis2"/>
+      <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+      <property name="messageType" value="application/json" scope="axis2"/>
+      <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+      <respond/>
+    </inSequence>
+    <faultSequence>
+      <sequence key="wso2-fault"/>
+    </faultSequence>
+  </resource>
+  <resource methods="GET" uri-template="/version">
+    <inSequence>
+      <class name="lab.wso2.Operations">
+        <property name="action" value="authorize"/>
+      </class>
+      <filter xpath="$ctx:authorized != 'true'">
+        <then>
+          <payloadFactory media-type="json">
+            <format>{"detail":"Invalid console control key"}</format>
+            <args/>
+          </payloadFactory>
+          <property name="HTTP_SC" value="401" scope="axis2"/>
+          <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+          <property name="messageType" value="application/json" scope="axis2"/>
+          <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+          <respond/>
+        </then>
+        <else/>
+      </filter>
+      <property name="contract.inspect" value="true"/>
+      <sequence key="wso2-employee-contract"/>
+      <script language="js"><![CDATA[mc.setPayloadJSON({contract:String(mc.getProperty("contract.version")),batch_limit:Number(String(mc.getProperty("batch.limit"))),runtime:"4.5.0"});]]></script>
+      <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+      <property name="messageType" value="application/json" scope="axis2"/>
+      <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+      <respond/>
+    </inSequence>
+    <faultSequence>
+      <sequence key="wso2-fault"/>
+    </faultSequence>
+  </resource>
+  <resource methods="POST" uri-template="/employees/{id}/sync">
+    <inSequence>
+      <class name="lab.wso2.Operations">
+        <property name="action" value="authorize"/>
+      </class>
+      <filter xpath="$ctx:authorized != 'true'">
+        <then>
+          <payloadFactory media-type="json">
+            <format>{"detail":"Invalid console control key"}</format>
+            <args/>
+          </payloadFactory>
+          <property name="HTTP_SC" value="401" scope="axis2"/>
+          <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+          <property name="messageType" value="application/json" scope="axis2"/>
+          <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+          <respond/>
+        </then>
+        <else/>
+      </filter>
+      <script language="js" key="wso2-flow-js" function="initEmployee"/>
+      <filter xpath="$ctx:input.valid != 'true'">
+        <then>
+          <payloadFactory media-type="json">
+            <format>{"detail":"Invalid employee ID"}</format>
+            <args/>
+          </payloadFactory>
+          <property name="HTTP_SC" value="400" scope="axis2"/>
+          <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+          <property name="messageType" value="application/json" scope="axis2"/>
+          <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+          <respond/>
+        </then>
+        <else/>
+      </filter>
+      <class name="lab.wso2.Operations">
+        <property name="action" value="start"/>
+      </class>
+      <filter xpath="$ctx:run.accepted = 'true'">
+        <then>
+          <sequence key="wso2-employee"/>
+        </then>
+        <else>
+          <payloadFactory media-type="json">
+            <format>{"detail":"Runtime busy or maintenance enabled"}</format>
+            <args/>
+          </payloadFactory>
+          <property name="HTTP_SC" value="409" scope="axis2"/>
+          <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+          <property name="messageType" value="application/json" scope="axis2"/>
+          <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+          <respond/>
+        </else>
+      </filter>
+    </inSequence>
+    <faultSequence>
+      <sequence key="wso2-fault"/>
+    </faultSequence>
+  </resource>
+  <resource methods="POST" uri-template="/attendance/run">
+    <inSequence>
+      <class name="lab.wso2.Operations">
+        <property name="action" value="authorize"/>
+      </class>
+      <filter xpath="$ctx:authorized != 'true'">
+        <then>
+          <payloadFactory media-type="json">
+            <format>{"detail":"Invalid console control key"}</format>
+            <args/>
+          </payloadFactory>
+          <property name="HTTP_SC" value="401" scope="axis2"/>
+          <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+          <property name="messageType" value="application/json" scope="axis2"/>
+          <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+          <respond/>
+        </then>
+        <else/>
+      </filter>
+      <property name="recovery.id" expression="$trp:X-Recovery-Id"/>
+      <script language="js" key="wso2-flow-js" function="initBatch"/>
+      <filter xpath="$ctx:input.valid != 'true'">
+        <then>
+          <payloadFactory media-type="json">
+            <format>{"detail":"Invalid recovery ID"}</format>
+            <args/>
+          </payloadFactory>
+          <property name="HTTP_SC" value="400" scope="axis2"/>
+          <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+          <property name="messageType" value="application/json" scope="axis2"/>
+          <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+          <respond/>
+        </then>
+        <else/>
+      </filter>
+      <sequence key="wso2-batch"/>
+    </inSequence>
+    <faultSequence>
+      <sequence key="wso2-fault"/>
+    </faultSequence>
+  </resource>
+  <resource methods="GET" uri-template="/control">
+    <inSequence>
+      <class name="lab.wso2.Operations">
+        <property name="action" value="authorize"/>
+      </class>
+      <filter xpath="$ctx:authorized != 'true'">
+        <then>
+          <payloadFactory media-type="json">
+            <format>{"detail":"Invalid console control key"}</format>
+            <args/>
+          </payloadFactory>
+          <property name="HTTP_SC" value="401" scope="axis2"/>
+          <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+          <property name="messageType" value="application/json" scope="axis2"/>
+          <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+          <respond/>
+        </then>
+        <else/>
+      </filter>
+      <property name="control.command" value=""/>
+      <property name="contract.inspect" value="true"/>
+      <sequence key="wso2-employee-contract"/>
+      <class name="lab.wso2.Operations">
+        <property name="action" value="control"/>
+      </class>
+      <script language="js" key="wso2-flow-js" function="control"/>
+      <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+      <property name="messageType" value="application/json" scope="axis2"/>
+      <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+      <respond/>
+    </inSequence>
+    <faultSequence>
+      <sequence key="wso2-fault"/>
+    </faultSequence>
+  </resource>
+  <resource methods="POST" uri-template="/control">
+    <inSequence>
+      <class name="lab.wso2.Operations">
+        <property name="action" value="authorize"/>
+      </class>
+      <filter xpath="$ctx:authorized != 'true'">
+        <then>
+          <payloadFactory media-type="json">
+            <format>{"detail":"Invalid console control key"}</format>
+            <args/>
+          </payloadFactory>
+          <property name="HTTP_SC" value="401" scope="axis2"/>
+          <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+          <property name="messageType" value="application/json" scope="axis2"/>
+          <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+          <respond/>
+        </then>
+        <else/>
+      </filter>
+      <property name="control.command" expression="json-eval($.command)"/>
+      <filter xpath="$ctx:control.command = 'enable' or $ctx:control.command = 'disable' or $ctx:control.command = 'drain' or $ctx:control.command = 'resume'">
+        <then>
+          <property name="contract.inspect" value="true"/>
+          <sequence key="wso2-employee-contract"/>
+          <class name="lab.wso2.Operations">
+            <property name="action" value="control"/>
+          </class>
+          <script language="js" key="wso2-flow-js" function="control"/>
+          <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+          <property name="messageType" value="application/json" scope="axis2"/>
+          <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+          <respond/>
+        </then>
+        <else>
+          <payloadFactory media-type="json">
+            <format>{"detail":"Unknown control command"}</format>
+            <args/>
+          </payloadFactory>
+          <property name="HTTP_SC" value="400" scope="axis2"/>
+          <property name="NO_ENTITY_BODY" scope="axis2" action="remove"/>
+          <property name="messageType" value="application/json" scope="axis2"/>
+          <property name="TRANSPORT_HEADERS" scope="axis2" action="remove"/>
+          <respond/>
+        </else>
+      </filter>
+    </inSequence>
+    <faultSequence>
+      <sequence key="wso2-fault"/>
+    </faultSequence>
+  </resource>
+</api>

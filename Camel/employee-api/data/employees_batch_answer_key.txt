@@ -1,0 +1,26 @@
+24 bad rows out of 300. Row numbers are data rows (header excluded, first data row = 1).
+Run against a freshly seeded database. Expected HTTP code when POSTed to /employees:
+row 4: missing_full_name -> 400
+row 5: malformed_email -> 400
+row 7: unknown_department -> 400
+row 9: invalid_status -> 400
+row 31: duplicate_email -> 409
+row 35: missing_full_name -> 400
+row 78: malformed_email -> 400
+row 92: unknown_department -> 400
+row 112: invalid_status -> 400
+row 119: duplicate_email -> 409
+row 141: missing_full_name -> 400
+row 147: malformed_email -> 400
+row 192: unknown_department -> 400
+row 211: invalid_status -> 400
+row 221: duplicate_email -> 409
+row 234: missing_full_name -> 400
+row 248: malformed_email -> 400
+row 250: unknown_department -> 400
+row 258: invalid_status -> 400
+row 259: duplicate_email -> 409
+row 272: missing_full_name -> 400
+row 273: malformed_email -> 400
+row 275: unknown_department -> 400
+row 283: invalid_status -> 400

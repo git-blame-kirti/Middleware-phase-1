@@ -1,0 +1,647 @@
+# Apache Camel 4.22 | Incremental batch + per-run outage guard
+- route:
+    id: attendance-batch-http
+    from:
+      uri: platform-http:/integrations/attendance/run?httpMethodRestrict=POST
+      steps:
+      - setProperty:
+          name: batchTrigger
+          constant: MANUAL
+      - setProperty:
+          name: recoveryId
+          simple: ${header[X-Lab-Recovery-Id]}
+      - removeHeaders:
+          pattern: '*'
+      - setBody:
+          simple: ${null}
+      - to:
+          uri: seda:attendance-batch?waitForTaskToComplete=Always&timeout=600000
+
+- route:
+    id: attendance-batch-schedule
+    from:
+      uri: 'timer:attendance?delay={{batch.period.ms:300000}}&period={{batch.period.ms:300000}}&fixedRate=false'
+      steps:
+      - setProperty:
+          name: batchTrigger
+          constant: SCHEDULED
+      - to:
+          uri: seda:attendance-batch?waitForTaskToComplete=Always&timeout=600000
+      - log:
+          message: 'Scheduled attendance result: ${body}'
+
+- route:
+    id: attendance-batch-worker
+    from:
+      uri: seda:attendance-batch?concurrentConsumers=1
+      steps:
+      - setProperty:
+          name: batchRunId
+          simple: ${exchangeId}
+      - setProperty:
+          name: opKind
+          constant: BATCH
+      - setProperty:
+          name: opRun
+          simple: ${exchangeProperty.batchRunId}
+      - setProperty:
+          name: opRecord
+          constant: 0
+      - setProperty:
+          name: upstreamStatus
+          constant: 0
+      - doTry:
+          steps:
+          - setProperty:
+              name: stage
+              constant: SOURCE_TOKEN
+          - to:
+              uri: direct:source-token
+          - setProperty:
+              name: stage
+              constant: CSV_EXTRACTION
+          - removeHeaders:
+              pattern: '*'
+          - setHeader:
+              name: CamelHttpMethod
+              constant: GET
+          - setHeader:
+              name: Authorization
+              simple: Bearer ${exchangeProperty.srcToken}
+          - setHeader:
+              name: X-Username
+              constant: '{{src.username}}'
+          - setBody:
+              simple: ${null}
+          - setProperty:
+              name: httpUrl
+              simple: '{{src.api}}/attendance/pending.csv?limit={{batch.limit:50}}&throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
+          - choice:
+              when:
+              - simple: "${exchangeProperty.recoveryId} != null && ${exchangeProperty.recoveryId} regex '^[1-9][0-9]{0,9}$'"
+                steps:
+                - setProperty:
+                    name: httpUrl
+                    simple: '${exchangeProperty.httpUrl}&attendance_id=${exchangeProperty.recoveryId}'
+          - setProperty:
+              name: authService
+              constant: source
+          - to:
+              uri: direct:protected-http
+          - setProperty:
+              name: upstreamStatus
+              simple: ${header.CamelHttpResponseCode}
+          - validate:
+              simple: ${header.CamelHttpResponseCode} == 200
+          - validate:
+              simple: ${header[Content-Type]} contains 'text/csv'
+          - setProperty:
+              name: totalCount
+              simple: ${header[X-Total-Count]}
+          - setProperty:
+              name: pendingCount
+              simple: ${header[X-Pending-Count]}
+          - validate:
+              simple: ${exchangeProperty.totalCount} != null && ${exchangeProperty.pendingCount} != null
+          - setProperty:
+              name: stage
+              constant: CSV_PARSE
+          - convertBodyTo:
+              type: java.lang.String
+          - validate:
+              simple: ${body} startsWith 'attendance_id,employee_id,email,work_date,login_time,logout_time,hours_worked,source_version'
+          - setHeader:
+              name: CamelFileName
+              simple: batch-${exchangeProperty.batchRunId}-source.csv
+          - to:
+              uri: file:./evidence/payloads?fileExist=Fail&charset=UTF-8
+          - removeHeaders:
+              pattern: CamelFile*
+          - unmarshal:
+              csv:
+                header: attendance_id,employee_id,email,work_date,login_time,logout_time,hours_worked,source_version
+                skipHeaderRecord: true
+                useMaps: true
+          - setProperty:
+              name: extractedCount
+              simple: ${body.size}
+          - log:
+              message: batch=${exchangeProperty.batchRunId} trigger=${exchangeProperty.batchTrigger} extracted=${exchangeProperty.extractedCount}
+          - setProperty:
+              name: batchGate
+              groovy: new java.util.concurrent.atomic.AtomicBoolean(false)
+          - setProperty:
+              name: stage
+              constant: PROCESS_ROWS
+          - choice:
+              when:
+              - simple: ${exchangeProperty.extractedCount} > 0
+                steps:
+                - setProperty:
+                    name: batchRows
+                    simple: ${body}
+                - setProperty:
+                    name: stage
+                    constant: TARGET_TOKEN
+                - to:
+                    uri: direct:target-token
+                - setBody:
+                    simple: ${exchangeProperty.batchRows}
+                - removeProperty:
+                    name: batchRows
+                - setProperty:
+                    name: stage
+                    constant: PROCESS_ROWS
+                - split:
+                    expression:
+                      simple: ${body}
+                    aggregationStrategy: '#class:org.apache.camel.processor.aggregate.GroupedBodyAggregationStrategy'
+                    steps:
+                    - to:
+                        uri: direct:attendance-row
+          - validate:
+              simple: ${body.size} == ${exchangeProperty.extractedCount}
+          - setProperty:
+              name: stage
+              constant: RECONCILIATION
+          - removeHeaders:
+              pattern: '*'
+          - setHeader:
+              name: BatchRunId
+              simple: ${exchangeProperty.batchRunId}
+          - setHeader:
+              name: BatchTrigger
+              simple: ${exchangeProperty.batchTrigger}
+          - setHeader:
+              name: ExtractedCount
+              simple: ${exchangeProperty.extractedCount}
+          - setHeader:
+              name: TotalCount
+              simple: ${exchangeProperty.totalCount}
+          - setHeader:
+              name: PendingCount
+              simple: ${exchangeProperty.pendingCount}
+          - to:
+              uri: freemarker:file:./attendance-report.json.ftl
+          - convertBodyTo:
+              type: java.lang.String
+          - setProperty:
+              name: batchReport
+              simple: ${body}
+          - setProperty:
+              name: stage
+              constant: EVIDENCE_WRITE
+          - removeHeaders:
+              pattern: '*'
+          - setHeader:
+              name: CamelFileName
+              simple: attendance-${exchangeProperty.batchRunId}.json
+          - to:
+              uri: file:./evidence?fileExist=Fail
+          - setBody:
+              simple: ${exchangeProperty.batchReport}
+          - setProperty:
+              name: batchResponseStatus
+              jsonpath: $.summary.http_status
+          - setBody:
+              jsonpath: $.summary
+          - marshal:
+              json:
+                library: Jackson
+          - convertBodyTo:
+              type: java.lang.String
+          - log:
+              message: 'Attendance batch summary: ${body}'
+          - removeHeaders:
+              pattern: '*'
+          - setHeader:
+              name: Content-Type
+              constant: application/json
+          - setHeader:
+              name: CamelHttpResponseCode
+              simple: ${exchangeProperty.batchResponseStatus}
+          - setProperty:
+              name: opRecord
+              constant: 0
+          - choice:
+              when:
+              - simple: ${exchangeProperty.batchResponseStatus} == 207
+                steps:
+                - setProperty:
+                    name: eventStage
+                    simple: ${exchangeProperty.stage}
+                - setProperty:
+                    name: eventStatus
+                    constant: PARTIAL
+                - setProperty:
+                    name: eventHttp
+                    simple: ${header.CamelHttpResponseCode}
+                - setProperty:
+                    name: eventAttempt
+                    constant: 0
+                - to:
+                    uri: direct:ops-event
+                - to:
+                    uri: direct:failure-email
+              otherwise:
+                steps:
+                - setProperty:
+                    name: eventStage
+                    simple: ${exchangeProperty.stage}
+                - setProperty:
+                    name: eventStatus
+                    constant: SUCCESS
+                - setProperty:
+                    name: eventHttp
+                    simple: ${header.CamelHttpResponseCode}
+                - setProperty:
+                    name: eventAttempt
+                    constant: 0
+                - to:
+                    uri: direct:ops-event
+          doCatch:
+          - exception:
+            - java.lang.Exception
+            steps:
+            - log:
+                message: batch=${exchangeProperty.batchRunId} failed_stage=${exchangeProperty.stage} last_upstream_status=${exchangeProperty.upstreamStatus}
+            - removeHeaders:
+                pattern: '*'
+            - setHeader:
+                name: Content-Type
+                constant: application/json
+            - setHeader:
+                name: CamelHttpResponseCode
+                constant: 502
+            - setBody:
+                simple: '{"status":"ERROR","run_id":"${exchangeProperty.batchRunId}","stage":"${exchangeProperty.stage}","message":"Batch did not complete.
+                  Some records may have been persisted; inspect logs and destination before rerunning."}'
+            - setProperty:
+                name: opRecord
+                constant: 0
+            - setProperty:
+                name: eventStage
+                simple: ${exchangeProperty.stage}
+            - setProperty:
+                name: eventStatus
+                constant: FAILED
+            - setProperty:
+                name: eventHttp
+                simple: ${header.CamelHttpResponseCode}
+            - setProperty:
+                name: eventAttempt
+                constant: 0
+            - to:
+                uri: direct:ops-event
+            - to:
+                uri: direct:failure-email
+- route:
+    id: attendance-row
+    from:
+      uri: direct:attendance-row
+      steps:
+      - setProperty:
+          name: rowVersion
+          constant: 0
+      - setProperty:
+          name: rowSourceAck
+          constant: 0
+      - setProperty:
+          name: rowOutcome
+          constant: FAILED
+      - setProperty:
+          name: rowIndex
+          simple: ${exchangeProperty.CamelSplitIndex}
+      - setProperty:
+          name: rowId
+          constant: 0
+      - setProperty:
+          name: rowHttp
+          constant: 0
+      - setProperty:
+          name: rowStage
+          constant: VALIDATION
+      - setProperty:
+          name: rowOutcome
+          constant: FAILED
+      - choice:
+          when:
+          - groovy: exchange.getProperty("batchGate").get()
+            steps:
+            - choice:
+                when:
+                - simple: ${body[attendance_id]} regex '^[1-9][0-9]{0,9}$'
+                  steps:
+                  - setProperty:
+                      name: rowId
+                      simple: ${body[attendance_id]}
+            - choice:
+                when:
+                - simple: ${body[source_version]} regex '^[1-9][0-9]{0,17}$'
+                  steps:
+                  - setProperty:
+                      name: rowVersion
+                      simple: ${body[source_version]}
+            - setProperty:
+                name: rowOutcome
+                constant: DEFERRED
+            - setProperty:
+                name: rowStage
+                constant: OUTAGE_GUARD
+          otherwise:
+            steps:
+            - doTry:
+                steps:
+                - validate:
+                    simple: ${body[attendance_id]} regex '^[1-9][0-9]{0,9}$'
+                - setProperty:
+                    name: rowId
+                    simple: ${body[attendance_id]}
+                - setProperty:
+                    name: opRecord
+                    simple: ${exchangeProperty.rowId}
+                - setProperty:
+                    name: stage
+                    constant: ROW_VALIDATION
+                - validate:
+                    simple: ${body[source_version]} regex '^[1-9][0-9]{0,17}$'
+                - setProperty:
+                    name: rowVersion
+                    simple: ${body[source_version]}
+                - validate:
+                    simple: ${body[employee_id]} regex '^[1-9][0-9]{0,9}$'
+                - validate:
+                    simple: ${body[email]} regex '^[^ @]+@[^ @]+[.][^ @]+$'
+                - validate:
+                    simple: ${body[work_date]} regex '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+                - validate:
+                    simple: ${body[login_time]} regex '^[0-9]{2}:[0-9]{2}:[0-9]{2}$'
+                - validate:
+                    simple: ${body[logout_time]} regex '^[0-9]{2}:[0-9]{2}:[0-9]{2}$'
+                - validate:
+                    simple: ${body[hours_worked]} regex '^[0-9]{1,2}([.][0-9]{1,2})?$'
+                - setProperty:
+                    name: rowStage
+                    constant: DELIVERY
+                - marshal:
+                    json:
+                      library: Jackson
+                - convertBodyTo:
+                    type: java.lang.String
+                    charset: UTF-8
+                - setProperty:
+                    name: stage
+                    constant: ATTENDANCE_DELIVERY
+                - choice:
+                    when:
+                    - simple: ${exchangeProperty.rowIndex} < 3
+                      steps:
+                      - convertBodyTo:
+                          type: java.lang.String
+                          charset: UTF-8
+                      - setHeader:
+                          name: CamelFileName
+                          simple: batch-${exchangeProperty.batchRunId}-row-${exchangeProperty.rowIndex}-outbound.json
+                      - to:
+                          uri: file:./evidence/payloads?fileExist=Fail&charset=UTF-8
+                      - removeHeaders:
+                          pattern: CamelFile*
+                - removeHeaders:
+                    pattern: '*'
+                - setHeader:
+                    name: CamelHttpMethod
+                    constant: POST
+                - setHeader:
+                    name: Authorization
+                    simple: Bearer ${exchangeProperty.tgtToken}
+                - setHeader:
+                    name: Content-Type
+                    constant: application/json
+                - setProperty:
+                    name: httpUrl
+                    simple: '{{tgt.api}}/registry/attendance?throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
+                - setProperty:
+                    name: authService
+                    constant: target
+                - to:
+                    uri: direct:protected-http
+                - setProperty:
+                    name: rowHttp
+                    simple: ${header.CamelHttpResponseCode}
+                - choice:
+                    when:
+                    - simple: ${exchangeProperty.rowIndex} < 3
+                      steps:
+                      - choice:
+                          when:
+                          - simple: ${exchangeProperty.rowHttp} == 200 || ${exchangeProperty.rowHttp} == 201
+                            steps:
+                            - convertBodyTo:
+                                type: java.lang.String
+                                charset: UTF-8
+                            - setHeader:
+                                name: CamelFileName
+                                simple: batch-${exchangeProperty.batchRunId}-row-${exchangeProperty.rowIndex}-ack-${exchangeProperty.rowHttp}.json
+                            - to:
+                                uri: file:./evidence/payloads?fileExist=Fail&charset=UTF-8
+                            - removeHeaders:
+                                pattern: CamelFile*
+                - setHeader:
+                    name: CamelHttpResponseCode
+                    simple: ${exchangeProperty.rowHttp}
+                - choice:
+                    when:
+                    - simple: ${header.CamelHttpResponseCode} == 201 || ${header.CamelHttpResponseCode} == 200
+                      steps:
+                      - setProperty:
+                          name: rowStage
+                          constant: ACK_VERIFICATION
+                      - unmarshal:
+                          json:
+                            library: Jackson
+                      - validate:
+                          simple: ${body[attendance_id]} == ${exchangeProperty.rowId}
+                      - validate:
+                          simple: ${body[source_version]} == ${exchangeProperty.rowVersion}
+                      - choice:
+                          when:
+                          - simple: ${exchangeProperty.rowHttp} == 201
+                            steps:
+                            - validate:
+                                simple: ${body[result]} == 'CREATED'
+                            - setProperty:
+                                name: rowOutcome
+                                constant: CREATED
+                          otherwise:
+                            steps:
+                            - validate:
+                                simple: ${body[result]} == 'ALREADY_APPLIED' || ${body[result]} == 'UPDATED'
+                            - setProperty:
+                                name: rowOutcome
+                                simple: ${body[result]}
+                      - setProperty:
+                          name: rowStage
+                          constant: ACKNOWLEDGED
+                      - setProperty:
+                          name: rowStage
+                          constant: SOURCE_ACK
+                      - setProperty:
+                          name: stage
+                          constant: ATTENDANCE_SOURCE_ACK
+                      - removeHeaders:
+                          pattern: '*'
+                      - setHeader:
+                          name: CamelHttpMethod
+                          constant: POST
+                      - setHeader:
+                          name: Authorization
+                          simple: Bearer ${exchangeProperty.srcToken}
+                      - setHeader:
+                          name: X-Username
+                          constant: '{{src.username}}'
+                      - setHeader:
+                          name: Content-Type
+                          constant: application/json
+                      - setBody:
+                          simple: '{"source_version":${exchangeProperty.rowVersion},"success":true}'
+                      - setProperty:
+                          name: httpUrl
+                          simple: '{{src.api}}/attendance/${exchangeProperty.rowId}/sync-result?throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
+                      - setProperty:
+                          name: authService
+                          constant: source
+                      - to:
+                          uri: direct:protected-http
+                      - setProperty:
+                          name: rowSourceAck
+                          simple: ${header.CamelHttpResponseCode}
+                      - validate:
+                          simple: ${header.CamelHttpResponseCode} == 200
+                      - unmarshal:
+                          json:
+                            library: Jackson
+                      - validate:
+                          simple: ${body[attendance_id]} == ${exchangeProperty.rowId}
+                      - validate:
+                          simple: ${body[acked_version]} >= ${exchangeProperty.rowVersion}
+                      - setProperty:
+                          name: rowStage
+                          constant: ACKNOWLEDGED
+                    - simple: ${header.CamelHttpResponseCode} == 400 || ${header.CamelHttpResponseCode} == 422
+                      steps:
+                      - setProperty:
+                          name: rowOutcome
+                          constant: REJECTED
+                      - setProperty:
+                          name: rowStage
+                          constant: TARGET_VALIDATION
+                    - simple: ${header.CamelHttpResponseCode} == 409
+                      steps:
+                      - setProperty:
+                          name: rowOutcome
+                          constant: CONFLICT
+                      - setProperty:
+                          name: rowStage
+                          constant: TARGET_CONFLICT
+                    otherwise:
+                      steps:
+                      - setProperty:
+                          name: rowOutcome
+                          constant: FAILED
+                doCatch:
+                - exception:
+                  - java.lang.Exception
+                  steps:
+                  - choice:
+                      when:
+                      - simple: ${exchangeProperty.rowStage} == 'VALIDATION'
+                        steps:
+                        - setProperty:
+                            name: rowOutcome
+                            constant: REJECTED
+                      otherwise:
+                        steps:
+                        - setProperty:
+                            name: rowOutcome
+                            constant: FAILED
+      - choice:
+          when:
+          - groovy: def stage=exchange.getProperty('rowStage'); def outcome=exchange.getProperty('rowOutcome'); def code=exchange.getProperty(stage=='SOURCE_ACK'?'rowSourceAck':'rowHttp',
+              Integer.class); outcome=='FAILED' && (stage in ['DELIVERY','SOURCE_ACK']) && (code in [0,401,403,500,502,503,504])
+            steps:
+            - setProperty:
+                name: gateOpened
+                groovy: exchange.getProperty("batchGate").set(true); return true
+            - log:
+                message: Batch outage guard opened; remaining rows deferred, run=${exchangeProperty.batchRunId}
+      - choice:
+          when:
+          - simple: ${exchangeProperty.rowOutcome} == 'FAILED' || ${exchangeProperty.rowOutcome} == 'REJECTED' || ${exchangeProperty.rowOutcome} == 'CONFLICT'
+            steps:
+            - setProperty:
+                name: opRecord
+                simple: ${exchangeProperty.rowId}
+            - setProperty:
+                name: eventStage
+                simple: ${exchangeProperty.rowStage}
+            - setProperty:
+                name: eventStatus
+                simple: ${exchangeProperty.rowOutcome}
+            - setProperty:
+                name: eventHttp
+                simple: ${exchangeProperty.rowHttp}
+            - setProperty:
+                name: eventAttempt
+                constant: 0
+            - to:
+                uri: direct:ops-event
+      - choice:
+          when:
+          - simple: ${exchangeProperty.rowOutcome} == 'FAILED' || ${exchangeProperty.rowOutcome} == 'REJECTED' || ${exchangeProperty.rowOutcome} == 'CONFLICT'
+            steps:
+            - choice:
+                when:
+                - simple: ${exchangeProperty.rowVersion} > 0 && ${exchangeProperty.rowStage} != 'SOURCE_ACK'
+                  steps:
+                  - doTry:
+                      steps:
+                      - setProperty:
+                          name: stage
+                          constant: ATTENDANCE_DEFER
+                      - removeHeaders:
+                          pattern: '*'
+                      - setHeader:
+                          name: CamelHttpMethod
+                          constant: POST
+                      - setHeader:
+                          name: Authorization
+                          simple: Bearer ${exchangeProperty.srcToken}
+                      - setHeader:
+                          name: X-Username
+                          constant: '{{src.username}}'
+                      - setHeader:
+                          name: Content-Type
+                          constant: application/json
+                      - setBody:
+                          simple: '{"source_version":${exchangeProperty.rowVersion},"success":false}'
+                      - setProperty:
+                          name: httpUrl
+                          simple: '{{src.api}}/attendance/${exchangeProperty.rowId}/sync-result?throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
+                      - setProperty:
+                          name: authService
+                          constant: source
+                      - to:
+                          uri: direct:protected-http
+                      doCatch:
+                      - exception:
+                        - java.lang.Exception
+                        steps:
+                        - log:
+                            message: Could not defer failed attendance row; it remains pending
+      - removeHeaders:
+          pattern: '*'
+      - setBody:
+          simple: '{"row_index":${exchangeProperty.rowIndex},"attendance_id":${exchangeProperty.rowId},"outcome":"${exchangeProperty.rowOutcome}","stage":"${exchangeProperty.rowStage}","target_http":${exchangeProperty.rowHttp},"source_version":${exchangeProperty.rowVersion},"source_ack_http":${exchangeProperty.rowSourceAck}}'
+      - unmarshal:
+          json:
+            library: Jackson

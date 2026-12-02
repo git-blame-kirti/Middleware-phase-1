@@ -1,0 +1,37 @@
+<?xml version="1.0" ?>
+<sequence xmlns="http://ws.apache.org/ns/synapse" name="wso2-employee-contract" onError="wso2-fault">
+  <property name="contract.version" value="v2"/>
+  <property name="batch.limit" value="150"/>
+  <filter xpath="not($ctx:contract.inspect = 'true')">
+    <then>
+      <payloadFactory media-type="xml">
+        <format>
+          <EmployeeRecord xmlns="">
+            <EmployeeId>$1</EmployeeId>
+            <FullName>$2</FullName>
+            <Email>$3</Email>
+            <Department>$4</Department>
+            <Designation>$5</Designation>
+            <Status>$6</Status>
+            <EmployeeCode>EMP-$1</EmployeeCode>
+          </EmployeeRecord>
+        </format>
+        <args>
+          <arg evaluator="json" expression="$.id"/>
+          <arg evaluator="json" expression="$.full_name"/>
+          <arg evaluator="json" expression="$.email"/>
+          <arg evaluator="json" expression="$.department_name"/>
+          <arg evaluator="json" expression="$.designation"/>
+          <arg evaluator="json" expression="$.status"/>
+        </args>
+      </payloadFactory>
+      <validate cache-schema="false">
+        <schema key="wso2-employee-v2"/>
+        <on-fail>
+          <script language="js" key="wso2-flow-js" function="validationFailed"/>
+        </on-fail>
+      </validate>
+    </then>
+    <else/>
+  </filter>
+</sequence>

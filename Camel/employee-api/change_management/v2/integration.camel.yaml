@@ -1,0 +1,814 @@
+# Apache Camel 4.22 | Incremental sync, bounded retry, operational evidence
+- route:
+    id: runtime-health
+    from:
+      uri: platform-http:/health?httpMethodRestrict=GET
+      steps:
+      - removeHeaders:
+          pattern: '*'
+      - setHeader:
+          name: Content-Type
+          constant: application/json
+      - setHeader:
+          name: CamelHttpResponseCode
+          constant: 200
+      - setBody:
+          constant: '{"status":"UP","runtime":"Apache Camel"}'
+- route:
+    id: employee-sync-http
+    from:
+      uri: rest:post:integrations/employees:/{id}/sync?consumerComponentName=platform-http
+      steps:
+      - setProperty:
+          name: employeeId
+          simple: ${header.id}
+      - setProperty:
+          name: runId
+          simple: ${exchangeId}
+      - setProperty:
+          name: opKind
+          constant: EMPLOYEE
+      - setProperty:
+          name: opRun
+          simple: ${exchangeProperty.runId}
+      - setProperty:
+          name: opRecord
+          simple: ${exchangeProperty.employeeId}
+      - choice:
+          when:
+          - simple: ${exchangeProperty.employeeId} !regex '^[1-9][0-9]{0,9}$'
+            steps:
+            - removeHeaders:
+                pattern: '*'
+            - setHeader:
+                name: Content-Type
+                constant: application/json
+            - setHeader:
+                name: CamelHttpResponseCode
+                constant: 400
+            - setBody:
+                constant: '{"status":"ERROR","message":"Invalid employee ID"}'
+            - stop: {}
+      - setProperty:
+          name: upstreamStatus
+          constant: 0
+      - doTry:
+          steps:
+          - setProperty:
+              name: stage
+              constant: SOURCE_TOKEN
+          - to:
+              uri: direct:source-token
+          - setProperty:
+              name: stage
+              constant: TARGET_TOKEN
+          - to:
+              uri: direct:target-token
+          - setProperty:
+              name: stage
+              constant: SOURCE_GET
+          - removeHeaders:
+              pattern: '*'
+          - setHeader:
+              name: CamelHttpMethod
+              constant: GET
+          - setHeader:
+              name: Authorization
+              simple: Bearer ${exchangeProperty.srcToken}
+          - setHeader:
+              name: X-Username
+              constant: '{{src.username}}'
+          - setBody:
+              simple: ${null}
+          - setProperty:
+              name: httpUrl
+              simple: '{{src.api}}/employees/${exchangeProperty.employeeId}?throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
+          - setProperty:
+              name: authService
+              constant: source
+          - to:
+              uri: direct:protected-http
+          - setProperty:
+              name: upstreamStatus
+              simple: ${header.CamelHttpResponseCode}
+          - choice:
+              when:
+              - simple: ${header.CamelHttpResponseCode} == 404
+                steps:
+                - removeHeaders:
+                    pattern: '*'
+                - setHeader:
+                    name: Content-Type
+                    constant: application/json
+                - setHeader:
+                    name: CamelHttpResponseCode
+                    constant: 404
+                - setBody:
+                    simple: '{"status":"ERROR","run_id":"${exchangeProperty.runId}","stage":"SOURCE_GET","message":"Employee not found"}'
+                - setProperty:
+                    name: eventStage
+                    simple: ${exchangeProperty.stage}
+                - setProperty:
+                    name: eventStatus
+                    constant: FAILED
+                - setProperty:
+                    name: eventHttp
+                    simple: ${header.CamelHttpResponseCode}
+                - setProperty:
+                    name: eventAttempt
+                    constant: 0
+                - to:
+                    uri: direct:ops-event
+                - to:
+                    uri: direct:failure-email
+                - stop: {}
+          - validate:
+              simple: ${header.CamelHttpResponseCode} == 200
+          - convertBodyTo:
+              type: java.lang.String
+              charset: UTF-8
+          - setHeader:
+              name: CamelFileName
+              simple: employee-${exchangeProperty.runId}-source.json
+          - to:
+              uri: file:./evidence/payloads?fileExist=Fail&charset=UTF-8
+          - removeHeaders:
+              pattern: CamelFile*
+          - setProperty:
+              name: sourceRecord
+              jsonpath: $.data
+          - setProperty:
+              name: expectedEmployeeCode
+              simple: EMP-${exchangeProperty.sourceRecord[id]}
+          - setProperty:
+              name: stage
+              constant: TRANSFORM
+          - removeHeaders:
+              pattern: '*'
+          - setBody:
+              simple: ${exchangeProperty.sourceRecord}
+          - to:
+              uri: freemarker:file:./employee.xml.ftl
+          - convertBodyTo:
+              type: java.lang.String
+              charset: UTF-8
+          - to:
+              uri: validator:file:./employee.xsd
+          - setHeader:
+              name: CamelFileName
+              simple: employee-${exchangeProperty.runId}-outbound.xml
+          - to:
+              uri: file:./evidence/payloads?fileExist=Fail&charset=UTF-8
+          - removeHeaders:
+              pattern: CamelFile*
+          - setProperty:
+              name: stage
+              constant: TARGET_POST
+          - removeHeaders:
+              pattern: '*'
+          - setHeader:
+              name: CamelHttpMethod
+              constant: POST
+          - setHeader:
+              name: Authorization
+              simple: Bearer ${exchangeProperty.tgtToken}
+          - setHeader:
+              name: Content-Type
+              constant: application/xml
+          - setProperty:
+              name: httpUrl
+              simple: '{{tgt.api}}/registry/employees?throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
+          - setProperty:
+              name: authService
+              constant: target
+          - to:
+              uri: direct:protected-http
+          - setProperty:
+              name: upstreamStatus
+              simple: ${header.CamelHttpResponseCode}
+          - choice:
+              when:
+              - simple: ${header.CamelHttpResponseCode} == 409
+                steps:
+                - removeHeaders:
+                    pattern: '*'
+                - setHeader:
+                    name: Content-Type
+                    constant: application/json
+                - setHeader:
+                    name: CamelHttpResponseCode
+                    constant: 409
+                - setBody:
+                    simple: '{"status":"ERROR","run_id":"${exchangeProperty.runId}","stage":"TARGET_POST","message":"Destination record conflicts with source"}'
+                - setProperty:
+                    name: eventStage
+                    simple: ${exchangeProperty.stage}
+                - setProperty:
+                    name: eventStatus
+                    constant: FAILED
+                - setProperty:
+                    name: eventHttp
+                    simple: ${header.CamelHttpResponseCode}
+                - setProperty:
+                    name: eventAttempt
+                    constant: 0
+                - to:
+                    uri: direct:ops-event
+                - to:
+                    uri: direct:failure-email
+                - stop: {}
+          - validate:
+              simple: ${header.CamelHttpResponseCode} == 201 || ${header.CamelHttpResponseCode} == 200
+          - setProperty:
+              name: deliveryStatus
+              simple: ${header.CamelHttpResponseCode}
+          - setProperty:
+              name: stage
+              constant: TARGET_READBACK
+          - removeHeaders:
+              pattern: '*'
+          - setHeader:
+              name: CamelHttpMethod
+              constant: GET
+          - setHeader:
+              name: Authorization
+              simple: Bearer ${exchangeProperty.tgtToken}
+          - setBody:
+              simple: ${null}
+          - setProperty:
+              name: httpUrl
+              simple: '{{tgt.api}}/registry/employees/${exchangeProperty.employeeId}?throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
+          - setProperty:
+              name: authService
+              constant: target
+          - to:
+              uri: direct:protected-http
+          - setProperty:
+              name: upstreamStatus
+              simple: ${header.CamelHttpResponseCode}
+          - validate:
+              simple: ${header.CamelHttpResponseCode} == 200
+          - convertBodyTo:
+              type: java.lang.String
+              charset: UTF-8
+          - setHeader:
+              name: CamelFileName
+              simple: employee-${exchangeProperty.runId}-readback.json
+          - to:
+              uri: file:./evidence/payloads?fileExist=Fail&charset=UTF-8
+          - removeHeaders:
+              pattern: CamelFile*
+          - unmarshal:
+              json:
+                library: Jackson
+          - validate:
+              simple: ${body[EmployeeId]} == ${exchangeProperty.sourceRecord[id]}
+          - validate:
+              simple: ${body[FullName]} == ${exchangeProperty.sourceRecord[full_name]}
+          - validate:
+              simple: ${body[Email]} == ${exchangeProperty.sourceRecord[email]}
+          - validate:
+              simple: ${body[Department]} == ${exchangeProperty.sourceRecord[department_name]}
+          - validate:
+              simple: ${body[Designation]} == ${exchangeProperty.sourceRecord[designation]}
+          - validate:
+              simple: ${body[Status]} == ${exchangeProperty.sourceRecord[status]}
+          - validate:
+              simple: ${body[EmployeeCode]} == ${exchangeProperty.expectedEmployeeCode}
+          - setProperty:
+              name: stage
+              constant: SOURCE_ACK
+          - removeHeaders:
+              pattern: '*'
+          - setHeader:
+              name: CamelHttpMethod
+              constant: PATCH
+          - setHeader:
+              name: Authorization
+              simple: Bearer ${exchangeProperty.srcToken}
+          - setHeader:
+              name: X-Username
+              constant: '{{src.username}}'
+          - setHeader:
+              name: Content-Type
+              constant: application/json
+          - setBody:
+              constant: '{"sync_status":"SYNCED"}'
+          - setProperty:
+              name: httpUrl
+              simple: '{{src.api}}/employees/${exchangeProperty.employeeId}?throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
+          - setProperty:
+              name: authService
+              constant: source
+          - to:
+              uri: direct:protected-http
+          - setProperty:
+              name: upstreamStatus
+              simple: ${header.CamelHttpResponseCode}
+          - validate:
+              simple: ${header.CamelHttpResponseCode} == 200
+          - unmarshal:
+              json:
+                library: Jackson
+          - validate:
+              simple: ${body[data][sync_status]} == 'SYNCED'
+          - log:
+              message: run=${exchangeProperty.runId} employee=${exchangeProperty.employeeId} target_http=${exchangeProperty.deliveryStatus} result=SYNCED
+          - removeHeaders:
+              pattern: '*'
+          - setHeader:
+              name: Content-Type
+              constant: application/json
+          - setHeader:
+              name: CamelHttpResponseCode
+              constant: 200
+          - setBody:
+              simple: '{"status":"SYNCED","employee_id":${exchangeProperty.employeeId},"run_id":"${exchangeProperty.runId}","target_http_status":${exchangeProperty.deliveryStatus},"readback_verified":true}'
+          - setProperty:
+              name: eventStage
+              simple: ${exchangeProperty.stage}
+          - setProperty:
+              name: eventStatus
+              constant: SUCCESS
+          - setProperty:
+              name: eventHttp
+              simple: ${header.CamelHttpResponseCode}
+          - setProperty:
+              name: eventAttempt
+              constant: 0
+          - to:
+              uri: direct:ops-event
+          doCatch:
+          - exception:
+            - java.lang.Exception
+            steps:
+            - log:
+                message: run=${exchangeProperty.runId} employee=${exchangeProperty.employeeId} failed_stage=${exchangeProperty.stage} last_http_status=${exchangeProperty.upstreamStatus}
+            - removeHeaders:
+                pattern: '*'
+            - setHeader:
+                name: Content-Type
+                constant: application/json
+            - setHeader:
+                name: CamelHttpResponseCode
+                constant: 502
+            - setBody:
+                simple: '{"status":"ERROR","run_id":"${exchangeProperty.runId}","stage":"${exchangeProperty.stage}","last_upstream_status":${exchangeProperty.upstreamStatus},"message":"Integration
+                  did not complete; inspect records and logs before retrying"}'
+            - setProperty:
+                name: eventStage
+                simple: ${exchangeProperty.stage}
+            - setProperty:
+                name: eventStatus
+                constant: FAILED
+            - setProperty:
+                name: eventHttp
+                simple: ${header.CamelHttpResponseCode}
+            - setProperty:
+                name: eventAttempt
+                constant: 0
+            - to:
+                uri: direct:ops-event
+            - to:
+                uri: direct:failure-email
+- route:
+    id: source-token
+    from:
+      uri: direct:source-token
+      steps:
+      - removeHeaders:
+          pattern: '*'
+      - setHeader:
+          name: CamelHttpMethod
+          constant: POST
+      - setHeader:
+          name: Content-Type
+          constant: application/x-www-form-urlencoded
+      - setBody:
+          constant: grant_type=client_credentials&client_id={{src.client.id}}&client_secret={{src.client.secret}}
+      - setProperty:
+          name: httpUrl
+          simple: '{{src.api}}/oauth/token?throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
+      - to:
+          uri: direct:retry-http
+      - setProperty:
+          name: upstreamStatus
+          simple: ${header.CamelHttpResponseCode}
+      - validate:
+          simple: ${header.CamelHttpResponseCode} == 200
+      - setProperty:
+          name: srcToken
+          jsonpath: $.access_token
+      - removeHeaders:
+          pattern: '*'
+      - setBody:
+          simple: ${null}
+- route:
+    id: target-token
+    from:
+      uri: direct:target-token
+      steps:
+      - removeHeaders:
+          pattern: '*'
+      - setHeader:
+          name: CamelHttpMethod
+          constant: POST
+      - setHeader:
+          name: Content-Type
+          constant: application/x-www-form-urlencoded
+      - setBody:
+          constant: grant_type=client_credentials&client_id={{tgt.client.id}}&client_secret={{tgt.client.secret}}
+      - setProperty:
+          name: httpUrl
+          simple: '{{tgt.api}}/oauth/token?throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
+      - to:
+          uri: direct:retry-http
+      - setProperty:
+          name: upstreamStatus
+          simple: ${header.CamelHttpResponseCode}
+      - validate:
+          simple: ${header.CamelHttpResponseCode} == 200
+      - setProperty:
+          name: tgtToken
+          jsonpath: $.access_token
+      - removeHeaders:
+          pattern: '*'
+      - setBody:
+          simple: ${null}
+- route:
+    id: http-retry
+    from:
+      uri: direct:retry-http
+      steps:
+      - setProperty:
+          name: reqBody
+          simple: ${body}
+      - setProperty:
+          name: reqMethod
+          simple: ${header.CamelHttpMethod}
+      - setProperty:
+          name: reqAuthorization
+          simple: ${header.Authorization}
+      - setProperty:
+          name: reqUsername
+          simple: ${header[X-Username]}
+      - setProperty:
+          name: reqContentType
+          simple: ${header[Content-Type]}
+      - setProperty:
+          name: retryNeeded
+          constant: true
+      - setProperty:
+          name: httpAttempt
+          constant: 0
+      - loop:
+          constant: 3
+          steps:
+          - choice:
+              when:
+              - simple: ${exchangeProperty.retryNeeded} == true
+                steps:
+                - choice:
+                    when:
+                    - simple: ${exchangeProperty.CamelLoopIndex} == 0
+                      steps:
+                      - setProperty:
+                          name: httpAttempt
+                          constant: 1
+                    - simple: ${exchangeProperty.CamelLoopIndex} == 1
+                      steps:
+                      - setProperty:
+                          name: httpAttempt
+                          constant: 2
+                      - delay:
+                          constant: '{{retry.delay.first:1000}}'
+                    otherwise:
+                      steps:
+                      - setProperty:
+                          name: httpAttempt
+                          constant: 3
+                      - delay:
+                          constant: '{{retry.delay.second:2000}}'
+                - removeHeaders:
+                    pattern: '*'
+                - setHeader:
+                    name: CamelHttpMethod
+                    simple: ${exchangeProperty.reqMethod}
+                - setHeader:
+                    name: Authorization
+                    simple: ${exchangeProperty.reqAuthorization}
+                - setHeader:
+                    name: X-Username
+                    simple: ${exchangeProperty.reqUsername}
+                - setHeader:
+                    name: Content-Type
+                    simple: ${exchangeProperty.reqContentType}
+                - setBody:
+                    simple: ${exchangeProperty.reqBody}
+                - doTry:
+                    steps:
+                    - toD:
+                        uri: ${exchangeProperty.httpUrl}
+                    - convertBodyTo:
+                        type: java.lang.String
+                        charset: UTF-8
+                    - choice:
+                        when:
+                        - simple: ${header.CamelHttpResponseCode} == 500 || ${header.CamelHttpResponseCode} == 502 || ${header.CamelHttpResponseCode} ==
+                            503 || ${header.CamelHttpResponseCode} == 504
+                          steps:
+                          - setProperty:
+                              name: retryNeeded
+                              constant: true
+                        otherwise:
+                          steps:
+                          - setProperty:
+                              name: retryNeeded
+                              constant: false
+                    doCatch:
+                    - exception:
+                      - java.io.IOException
+                      steps:
+                      - removeHeaders:
+                          pattern: '*'
+                      - setHeader:
+                          name: CamelHttpResponseCode
+                          constant: 0
+                      - setBody:
+                          constant: ''
+                      - setProperty:
+                          name: retryNeeded
+                          constant: true
+                - setProperty:
+                    name: upstreamStatus
+                    simple: ${header.CamelHttpResponseCode}
+                - choice:
+                    when:
+                    - simple: ${exchangeProperty.retryNeeded} == true && ${exchangeProperty.httpAttempt} < 3
+                      steps:
+                      - setProperty:
+                          name: eventStage
+                          simple: ${exchangeProperty.stage}
+                      - setProperty:
+                          name: eventStatus
+                          constant: RETRYING
+                      - setProperty:
+                          name: eventHttp
+                          simple: ${header.CamelHttpResponseCode}
+                      - setProperty:
+                          name: eventAttempt
+                          simple: ${exchangeProperty.httpAttempt}
+                      - to:
+                          uri: direct:ops-event
+                    - simple: ${exchangeProperty.retryNeeded} == true
+                      steps:
+                      - setProperty:
+                          name: eventStage
+                          simple: ${exchangeProperty.stage}
+                      - setProperty:
+                          name: eventStatus
+                          constant: EXHAUSTED
+                      - setProperty:
+                          name: eventHttp
+                          simple: ${header.CamelHttpResponseCode}
+                      - setProperty:
+                          name: eventAttempt
+                          simple: ${exchangeProperty.httpAttempt}
+                      - to:
+                          uri: direct:ops-event
+                    - simple: ${header.CamelHttpResponseCode} >= 200 && ${header.CamelHttpResponseCode} < 300
+                      steps:
+                      - setProperty:
+                          name: eventStage
+                          simple: ${exchangeProperty.stage}
+                      - setProperty:
+                          name: eventStatus
+                          constant: SUCCESS
+                      - setProperty:
+                          name: eventHttp
+                          simple: ${header.CamelHttpResponseCode}
+                      - setProperty:
+                          name: eventAttempt
+                          simple: ${exchangeProperty.httpAttempt}
+                      - to:
+                          uri: direct:ops-event
+                    otherwise:
+                      steps:
+                      - setProperty:
+                          name: eventStage
+                          simple: ${exchangeProperty.stage}
+                      - setProperty:
+                          name: eventStatus
+                          constant: FAILED
+                      - setProperty:
+                          name: eventHttp
+                          simple: ${header.CamelHttpResponseCode}
+                      - setProperty:
+                          name: eventAttempt
+                          simple: ${exchangeProperty.httpAttempt}
+                      - to:
+                          uri: direct:ops-event
+      - removeProperty:
+          name: reqBody
+      - removeProperty:
+          name: reqAuthorization
+      - removeProperty:
+          name: reqUsername
+      - removeProperty:
+          name: reqContentType
+      - removeProperty:
+          name: reqMethod
+- route:
+    id: protected-http
+    from:
+      uri: direct:protected-http
+      steps:
+      - setProperty:
+          name: protectedUrl
+          simple: ${exchangeProperty.httpUrl}
+      - setProperty:
+          name: protectedBody
+          simple: ${body}
+      - setProperty:
+          name: protectedMethod
+          simple: ${header.CamelHttpMethod}
+      - setProperty:
+          name: protectedUsername
+          simple: ${header[X-Username]}
+      - setProperty:
+          name: protectedType
+          simple: ${header[Content-Type]}
+      - setProperty:
+          name: protectedStage
+          simple: ${exchangeProperty.stage}
+      - to:
+          uri: direct:retry-http
+      - choice:
+          when:
+          - simple: ${header.CamelHttpResponseCode} == 401
+            steps:
+            - choice:
+                when:
+                - simple: ${exchangeProperty.authService} == 'source'
+                  steps:
+                  - setProperty:
+                      name: stage
+                      constant: SOURCE_TOKEN_REFRESH
+                  - to:
+                      uri: direct:source-token
+                otherwise:
+                  steps:
+                  - setProperty:
+                      name: stage
+                      constant: TARGET_TOKEN_REFRESH
+                  - to:
+                      uri: direct:target-token
+            - setProperty:
+                name: stage
+                simple: ${exchangeProperty.protectedStage}
+            - setProperty:
+                name: httpUrl
+                simple: ${exchangeProperty.protectedUrl}
+            - removeHeaders:
+                pattern: '*'
+            - setHeader:
+                name: CamelHttpMethod
+                simple: ${exchangeProperty.protectedMethod}
+            - setHeader:
+                name: X-Username
+                simple: ${exchangeProperty.protectedUsername}
+            - setHeader:
+                name: Content-Type
+                simple: ${exchangeProperty.protectedType}
+            - choice:
+                when:
+                - simple: ${exchangeProperty.authService} == 'source'
+                  steps:
+                  - setHeader:
+                      name: Authorization
+                      simple: Bearer ${exchangeProperty.srcToken}
+                otherwise:
+                  steps:
+                  - setHeader:
+                      name: Authorization
+                      simple: Bearer ${exchangeProperty.tgtToken}
+            - setBody:
+                simple: ${exchangeProperty.protectedBody}
+            - to:
+                uri: direct:retry-http
+      - removeProperty:
+          name: protectedBody
+      - removeProperty:
+          name: protectedUrl
+      - removeProperty:
+          name: protectedMethod
+      - removeProperty:
+          name: protectedUsername
+      - removeProperty:
+          name: protectedType
+      - removeProperty:
+          name: protectedStage
+- route:
+    id: ops-event
+    from:
+      uri: direct:ops-event
+      steps:
+      - setProperty:
+          name: eventSavedBody
+          simple: ${body}
+      - doTry:
+          steps:
+          - setBody:
+              simple: '{"run_id":"${exchangeProperty.opRun}","kind":"${exchangeProperty.opKind}","record_id":"${exchangeProperty.opRecord}","stage":"${exchangeProperty.eventStage}","status":"${exchangeProperty.eventStatus}","http_status":${exchangeProperty.eventHttp},"attempt":${exchangeProperty.eventAttempt}}'
+          - setHeader:
+              name: CamelFileName
+              simple: ${exchangeId}-${date:now:yyyyMMddHHmmssSSS}-${exchangeProperty.eventStage}-${exchangeProperty.eventStatus}-${exchangeProperty.eventAttempt}.json
+          - to:
+              uri: file:./evidence/events?fileExist=Fail&charset=UTF-8&tempPrefix=.tmp-
+          doCatch:
+          - exception:
+            - java.lang.Exception
+            steps:
+            - log:
+                message: Structured event write failed; run=${exchangeProperty.opRun}
+      - removeHeaders:
+          pattern: CamelFile*
+      - setBody:
+          simple: ${exchangeProperty.eventSavedBody}
+      - removeProperty:
+          name: eventSavedBody
+- route:
+    id: failure-email
+    from:
+      uri: direct:failure-email
+      steps:
+      - setProperty:
+          name: mailSavedBody
+          simple: ${body}
+      - setProperty:
+          name: mailSavedStatus
+          simple: ${header.CamelHttpResponseCode}
+      - removeHeaders:
+          pattern: '*'
+      - doTry:
+          steps:
+          - setBody:
+              simple: 'Middleware integration requires attention.
+
+                Integration: ${exchangeProperty.opKind}
+
+                Run: ${exchangeProperty.opRun}
+
+                Record: ${exchangeProperty.opRecord}
+
+                Stage: ${exchangeProperty.stage}
+
+                HTTP status: ${exchangeProperty.mailSavedStatus}
+
+                Most recent upstream status: ${exchangeProperty.upstreamStatus} (0 = no HTTP response; for batch see first_failure and unresolved_delivery_failure in execution details)
+
+                Inspect the execution report and logs; restore service and retry pending work.
+
+                Execution details: ${exchangeProperty.mailSavedBody}'
+          - to:
+              uri: smtp://{{alert.smtp.host:127.0.0.1}}:{{alert.smtp.port:1025}}?from={{alert.from:middleware@lab.example}}&to={{alert.to:support@lab.example}}&subject=Middleware%20integration%20failure&connectionTimeout=3000
+          - setProperty:
+              name: mailOutcome
+              constant: EMAIL_SENT
+          doCatch:
+          - exception:
+            - java.lang.Exception
+            steps:
+            - setProperty:
+                name: mailOutcome
+                constant: EMAIL_FAILED
+            - log:
+                message: SMTP alert failed; run=${exchangeProperty.opRun}
+      - removeHeaders:
+          pattern: '*'
+      - setProperty:
+          name: eventStage
+          simple: ${exchangeProperty.stage}
+      - setProperty:
+          name: eventStatus
+          simple: ${exchangeProperty.mailOutcome}
+      - setProperty:
+          name: eventHttp
+          simple: ${exchangeProperty.mailSavedStatus}
+      - setProperty:
+          name: eventAttempt
+          constant: 0
+      - to:
+          uri: direct:ops-event
+      - removeHeaders:
+          pattern: '*'
+      - setHeader:
+          name: Content-Type
+          constant: application/json
+      - setHeader:
+          name: CamelHttpResponseCode
+          simple: ${exchangeProperty.mailSavedStatus}
+      - setBody:
+          simple: ${exchangeProperty.mailSavedBody}
+      - removeProperty:
+          name: mailSavedBody

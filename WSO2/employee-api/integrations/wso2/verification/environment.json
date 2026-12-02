@@ -1,0 +1,9 @@
+{
+  "runtime": "WSO2 MI 4.5.0",
+  "jdk": "Temurin 21.0.13.1",
+  "postgresql": "17.12 (native test); Compose pins 16",
+  "python": "3.12.14",
+  "mailpit": "1.34.0",
+  "mode": "Native isolated Linux services, not Docker",
+  "completed_at": 1796091877.5537384
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" ?>
+<sequence xmlns="http://ws.apache.org/ns/synapse" name="wso2-scheduled" onError="wso2-fault">
+  <property name="run.trigger" value="SCHEDULED"/>
+  <script language="js" key="wso2-flow-js" function="initBatch"/>
+  <sequence key="wso2-batch"/>
+</sequence>
