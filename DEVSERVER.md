@@ -94,12 +94,12 @@ python -m uvicorn main:app --host 127.0.0.1 --port $SRC_PORT                  # 
 python -m uvicorn destination.target_api:app --host 127.0.0.1 --port 9083     # destination, no faults
 ```
 
-**Camel option A, in Docker (no Java on the server).** Linux only. The container uses host networking, so it reaches the source API, the destination API and Mailpit on `127.0.0.1` exactly like the native run. Camel's token cache, v2 contract and batch size 150 are the defaults.
+**Camel option A, in Docker (no Java on the server).** Linux only. The container uses host networking, so it reaches the source API, the destination API and Mailpit on `127.0.0.1` exactly like the native run. Camel's token cache, v2 contract and batch size 150 are the defaults. The container runs Camel as a non-root user and, at start-up, makes `integrations/camel/evidence` writable for it, so it works whoever owns that host folder; it refuses to start with a clear message if the folder can't be made writable.
 
 ```bash
-mkdir -p integrations/camel/evidence            # run logs; the Camel container user is uid 1000
 SOURCE_API_PORT=$SRC_PORT docker compose --profile camel up -d --build camel
 docker compose logs -f camel                     # first start downloads Camel jars, allow a few minutes
+ls integrations/camel/evidence/events | head -3   # evidence appears here after the first sync (the container fixes the folder's permissions itself)
 ```
 
 **Camel option B, native** (Java 21 + `camel` CLI):
@@ -164,7 +164,7 @@ API docs: source `/docs`, destination `/docs`. For reconciliation, use source `G
 4. **Token caching (matches WSO2).** Camel keeps the source and destination tokens in memory and reuses each until `token.cache.seconds` (570 s, i.e. the 600 s token lifetime minus 30 s, as in WSO2). A 401 forces one refresh and replay. The cache is lost on a Camel restart, and Camel's own token calls are no longer visible per employee in the evidence events (only the refreshes are). The direct-API baseline should cache tokens the same way for a fair comparison.
 5. **Seeding differences.** Camel's `seed.py` marks employees 1–10 as SYNCED and has no `--all-pending` option. WSO2's auto-seed creates 200 employees, all PENDING. Use `seed_benchmark.sql` for identical data.
 6. **Source API limit differs.** Camel's copy of `main.py` caps `/attendance/pending.csv` at 500 rows per request and WSO2's caps it at 1,000. Camel's console also rejects a batch size above 500.
-7. **Test status.** The Camel tests that don't need PostgreSQL pass (27 passed, 1 skipped), as do all WSO2 tests (48 Python + 24 JavaScript). **Not exercised:** the Camel route changes (token cache, v2/150) and the Camel container were checked against Camel's source and docs, but Camel itself was not started and the image was not built (no Maven Central or Docker daemon in the build environment). Smoke-test them first: run a single employee sync twice and confirm the second makes no `/oauth/token` call.
+7. **Test status.** The Camel tests that don't need PostgreSQL pass (27 passed, 1 skipped), as do all WSO2 tests (48 Python + 24 JavaScript). The Camel container has since been started on the dev server, which exposed an evidence-folder permission bug that is now fixed in `docker-entrypoint.sh` (see `RELEASE_NOTES.md`). The fix was tested here at the file-permission level with a stand-in for Camel (owner uid 1234, root-owned, pre-existing sub-folders, read-only), but not in a rebuilt image. **Re-check after pulling:** `docker compose --profile camel up -d --build camel`, sync one employee, confirm files appear in `integrations/camel/evidence/events`, and that a second sync makes no `/oauth/token` call.
 8. **The WSO2 folder contains an older copy of the Camel files** (`integrations/camel/`, `start-camel.cmd`, `start-demo.cmd`, `change_management/`). It is still v2 / batch 100 and has no token cache. WSO2's tests and contract generator read the XSDs from there, so it is kept. **Run Camel only from `Camel/employee-api`.**
 9. **Generic Docker names in the Camel compose file.** `Camel/employee-api/docker-compose.yml` uses the container names `employee-db`, `employee-api` and `camel-runtime`, and the volumes `employee_pgdata` and `camel_m2`. Check that the server has none of those. PostgreSQL is now published on 127.0.0.1 only. The source API port still listens on all interfaces by default (set `SOURCE_API_BIND=127.0.0.1` to restrict it). The WSO2 services publish on 127.0.0.1 only.
 10. **`batch/in/employees_batch.csv` (300 rows, 24 deliberately invalid) is validation data from the 200-employee seed.** It is not benchmark input, and its 4 "duplicate email" rows point at employees above 150. No integration flow reads it.

@@ -4,6 +4,7 @@
 * **OAuth token cache:** `direct:source-token` and `direct:target-token` reuse the last token (Camel global variables `srcToken`/`tgtToken` with an expiry stamp) until `token.cache.seconds` (570) has passed. A 401 still forces one refresh (`*-token-fetch` routes) and replay. All three route sets (active, `v1/`, `v2/`) carry the same change.
 * **Docker:** `integrations/camel/Dockerfile` (official `apache/camel-jbang:4.22.0`) and a `camel` profile in `docker-compose.yml` (Linux, host networking).
 * **Configurable endpoints and ports:** `LAB_SOURCE_URL`, `LAB_TARGET_URL`, `LAB_SMTP_HOST`, `LAB_SMTP_PORT` are read by `application.properties`; compose host ports `SOURCE_API_PORT`, `DB_PORT`, `CAMEL_PORT`, and bind addresses `SOURCE_API_BIND`, `DB_BIND`. PostgreSQL is published on 127.0.0.1 by default.
+* **Fix (Docker): every employee sync failed at `SOURCE_GET` with "Structured event write failed".** Camel's first evidence write (`./evidence/payloads`) happens while the stage is still `SOURCE_GET`, and the bind-mounted evidence folder was not writable by the container's non-root user (uid 1000) when the host folder belonged to another uid or to root. `docker-entrypoint.sh` now fixes the folder's ownership/permissions at start, drops to the non-root user, and exits with a clear message if the folder still isn't writable.
 * Not yet run against a live Camel runtime or Docker daemon; see DEVSERVER.md known issue 7.
 
 # POC04 presentation-ready release

@@ -12,15 +12,18 @@
 ARG CAMEL_VERSION=4.22.0
 FROM apache/camel-jbang:${CAMEL_VERSION}
 
+# Starts as root only so the entrypoint can make the mounted ./evidence folder writable (a host folder can belong to
+# any uid); the entrypoint then drops to the image's non-root user "ubuntu" before Camel starts.
 USER root
 RUN mkdir -p /app/evidence && chown -R ubuntu:ubuntu /app
-USER ubuntu
 WORKDIR /app
 COPY --chown=ubuntu:ubuntu . /app/
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && chmod 755 /usr/local/bin/docker-entrypoint.sh
 
 ENV CAMEL_PORT=8080
 HEALTHCHECK --interval=10s --timeout=5s --start-period=240s --retries=30 \
   CMD curl -fsS "http://127.0.0.1:${CAMEL_PORT}/health" || exit 1
 
-# ENTRYPOINT ["camel"] is inherited from the base image.
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["run", "integration.camel.yaml", "attendance-batch.camel.yaml", "--profile=prod", "--port=8080"]

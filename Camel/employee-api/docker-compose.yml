@@ -50,7 +50,7 @@ services:
 
   # Apache Camel 4.22.0 runtime (optional, profile "camel"). Uses host networking so it reaches the source API,
   # the destination API (uvicorn on 127.0.0.1:9083) and Mailpit exactly like the native `camel run` does.
-  # Linux only. Create the evidence folder first:  mkdir -p integrations/camel/evidence
+  # Linux only. The evidence folder (integrations/camel/evidence) is created and made writable by the container itself.
   camel:
     profiles: ["camel"]
     build: ./integrations/camel
