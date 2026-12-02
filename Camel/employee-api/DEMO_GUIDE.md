@@ -1,3 +1,5 @@
+> **Dev-server release:** the "updated" configuration is now v2 / batch limit **150** (it was 100 when this demo was written). Figures below that mention 100 describe the original laptop demonstration; substitute 150, and see `RELEASE_NOTES.md`.
+
 # Enterprise integration middleware — operational demonstration
 
 ## Install and launch once before the meeting
@@ -34,7 +36,7 @@ The 401 and 422 are simulated downstream conditions, not genuinely expired token
 
 ## Scheduling and normal production-like mode
 
-`camel.main.autoStartupExcludePattern=attendance-batch-schedule` in `integrations/camel/application.properties` keeps the timer off during the controlled demonstration. Batch size 100 is shared with the frontend. For a separate scheduled demonstration, comment out the exclusion, adjust the period if required, restart Camel and inspect a real `SCHEDULED` report. Restore exclusion before the mixed demo. No live scheduler toggle is provided. The operational console always has only API, Batch and Integration Logs tabs.
+`camel.main.autoStartupExcludePattern=attendance-batch-schedule` in `integrations/camel/application.properties` keeps the timer off during the controlled demonstration. Batch size 150 is shared with the frontend. For a separate scheduled demonstration, comment out the exclusion, adjust the period if required, restart Camel and inspect a real `SCHEDULED` report. Restore exclusion before the mixed demo. No live scheduler toggle is provided. The operational console always has only API, Batch and Integration Logs tabs.
 
 For a no-fault run outside this test demo, start `destination.target_api:app` instead of `destination.fault_target:app`. Running the wrapper alone without `LAB_SEEDED_INCIDENTS` also forwards all requests normally; use the launcher to populate incidents. Keep the wrapper on loopback with a single worker. No runtime fault-control API is provided.
 

@@ -138,6 +138,9 @@
               name: sourceRecord
               jsonpath: $.data
           - setProperty:
+              name: expectedEmployeeCode
+              simple: EMP-${exchangeProperty.sourceRecord[id]}
+          - setProperty:
               name: stage
               constant: TRANSFORM
           - removeHeaders:
@@ -270,6 +273,8 @@
               simple: ${body[Designation]} == ${exchangeProperty.sourceRecord[designation]}
           - validate:
               simple: ${body[Status]} == ${exchangeProperty.sourceRecord[status]}
+          - validate:
+              simple: ${body[EmployeeCode]} == ${exchangeProperty.expectedEmployeeCode}
           - setProperty:
               name: stage
               constant: SOURCE_ACK
@@ -371,6 +376,31 @@
     from:
       uri: direct:source-token
       steps:
+      # Token cache (parity with WSO2): reuse the last token for this service until it is
+      # close to expiry. Held in Camel's global variable repository (shared by all routes).
+      - setProperty:
+          name: srcToken
+          simple: ${variable.global:srcToken}
+      - choice:
+          when:
+          - simple: ${variable.global:srcTokenExp} != null && ${variable.global:srcTokenExp} > ${date:now:yyyyMMddHHmmss} && ${variable.global:srcToken} != null
+            steps:
+            - log:
+                loggingLevel: DEBUG
+                message: Source token served from cache
+          otherwise:
+            steps:
+            - to:
+                uri: direct:source-token-fetch
+      - removeHeaders:
+          pattern: '*'
+      - setBody:
+          simple: ${null}
+- route:
+    id: source-token-fetch
+    from:
+      uri: direct:source-token-fetch
+      steps:
       - removeHeaders:
           pattern: '*'
       - setHeader:
@@ -394,6 +424,12 @@
       - setProperty:
           name: srcToken
           jsonpath: $.access_token
+      - setVariable:
+          name: global:srcToken
+          simple: ${exchangeProperty.srcToken}
+      - setVariable:
+          name: global:srcTokenExp
+          simple: ${date:now+{{token.cache.seconds:570}}s:yyyyMMddHHmmss}
       - removeHeaders:
           pattern: '*'
       - setBody:
@@ -402,6 +438,31 @@
     id: target-token
     from:
       uri: direct:target-token
+      steps:
+      # Token cache (parity with WSO2): reuse the last token for this service until it is
+      # close to expiry. Held in Camel's global variable repository (shared by all routes).
+      - setProperty:
+          name: tgtToken
+          simple: ${variable.global:tgtToken}
+      - choice:
+          when:
+          - simple: ${variable.global:tgtTokenExp} != null && ${variable.global:tgtTokenExp} > ${date:now:yyyyMMddHHmmss} && ${variable.global:tgtToken} != null
+            steps:
+            - log:
+                loggingLevel: DEBUG
+                message: Destination token served from cache
+          otherwise:
+            steps:
+            - to:
+                uri: direct:target-token-fetch
+      - removeHeaders:
+          pattern: '*'
+      - setBody:
+          simple: ${null}
+- route:
+    id: target-token-fetch
+    from:
+      uri: direct:target-token-fetch
       steps:
       - removeHeaders:
           pattern: '*'
@@ -426,6 +487,12 @@
       - setProperty:
           name: tgtToken
           jsonpath: $.access_token
+      - setVariable:
+          name: global:tgtToken
+          simple: ${exchangeProperty.tgtToken}
+      - setVariable:
+          name: global:tgtTokenExp
+          simple: ${date:now+{{token.cache.seconds:570}}s:yyyyMMddHHmmss}
       - removeHeaders:
           pattern: '*'
       - setBody:
@@ -650,14 +717,14 @@
                       name: stage
                       constant: SOURCE_TOKEN_REFRESH
                   - to:
-                      uri: direct:source-token
+                      uri: direct:source-token-fetch
                 otherwise:
                   steps:
                   - setProperty:
                       name: stage
                       constant: TARGET_TOKEN_REFRESH
                   - to:
-                      uri: direct:target-token
+                      uri: direct:target-token-fetch
             - setProperty:
                 name: stage
                 simple: ${exchangeProperty.protectedStage}

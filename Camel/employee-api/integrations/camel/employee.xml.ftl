@@ -6,4 +6,5 @@
   <Department>${body.department_name}</Department>
   <Designation>${body.designation}</Designation>
   <Status>${body.status}</Status>
+  <EmployeeCode>EMP-${body.id?c}</EmployeeCode>
 </EmployeeRecord>

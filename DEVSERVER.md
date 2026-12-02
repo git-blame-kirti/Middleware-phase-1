@@ -25,6 +25,8 @@ Both stacks use the **same source API and destination API code**. Only the middl
 
 The ports don't overlap, so both stacks can be installed side by side. Benchmark them one at a time.
 
+**Camel stack host ports are configurable** (compose reads them from the shell or a `.env` file next to `docker-compose.yml`): `SOURCE_API_PORT` (default 8000, e.g. `SOURCE_API_PORT=8010`), `DB_PORT` (5433), `CAMEL_PORT` (8080). PostgreSQL is published on **127.0.0.1 only** by default (`DB_BIND=127.0.0.1`); the source API still listens on all interfaces unless you set `SOURCE_API_BIND=127.0.0.1`. The ports used *inside* Docker (`employee-db:5432`, `employee-api:8000`) never change. If you change the source port, point Camel and the console at it with `LAB_SOURCE_URL` (next section).
+
 ## 2. Environment variables
 
 ### Camel stack (all have working lab defaults)
@@ -39,9 +41,12 @@ The ports don't overlap, so both stacks can be installed side by side. Benchmark
 | Destination (fault wrapper only) | `LAB_SEEDED_INCIDENTS` | `[]` = no faults |
 | **Camel (must be set)** | `LAB_SOURCE_CLIENT_ID` / `LAB_SOURCE_CLIENT_SECRET` | `mweval` / `secret` |
 | **Camel (must be set)** | `LAB_TARGET_CLIENT_ID` / `LAB_TARGET_CLIENT_SECRET` | `lab-destination` / `lab-destination-secret` |
+| Camel, optional | `LAB_SOURCE_URL`, `LAB_TARGET_URL` | `http://127.0.0.1:8000`, `http://127.0.0.1:9083` |
+| Camel, optional | `LAB_SMTP_HOST`, `LAB_SMTP_PORT` | `127.0.0.1`, `1025` |
 | Camel console | `LAB_SOURCE_URL`, `LAB_TARGET_URL`, `LAB_CAMEL_URL` | `http://127.0.0.1:8000`, `:9083`, `:8080` |
+| Docker Compose (host side) | `SOURCE_API_PORT`, `SOURCE_API_BIND`, `DB_PORT`, `DB_BIND`, `CAMEL_PORT` | `8000`, `0.0.0.0`, `5433`, `127.0.0.1`, `8080` |
 
-Camel settings such as batch size, retry timing and SMTP are in `Camel/employee-api/integrations/camel/application.properties`.
+Camel settings such as batch size (**150**), token cache lifetime (`token.cache.seconds`, 570), retry timing and SMTP are in `Camel/employee-api/integrations/camel/application.properties`. `LAB_SOURCE_URL` and `LAB_TARGET_URL` override the API addresses there, so a changed source port needs no file edit.
 
 ### WSO2 stack
 
@@ -54,7 +59,7 @@ Every call to the MI integration API needs the header `X-Lab-Key: <WSO2_CONTROL_
 ## 3. Prerequisites
 
 * Docker with Compose v2, and Python 3.12
-* Camel only: Java 21 plus the Camel JBang CLI (`camel`), tested with Camel **4.22.0**. Add `--camel-version=4.22.0` to `camel run` if your CLI resolves another version. The first run downloads from Maven Central.
+* Camel only: **either** run it in Docker (section 5, no Java needed) **or** install Java 21 plus the Camel JBang CLI (`camel`), tested with Camel **4.22.0**. Add `--camel-version=4.22.0` to `camel run` if your CLI resolves another version. The first run downloads from Maven Central.
 * WSO2 only needs Docker and Python. MI and the JDK are built inside the image.
 
 ## 4. Test data (`TestData/`)
@@ -76,24 +81,44 @@ cd Camel/employee-api
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 docker network create mweval 2>/dev/null || true
-docker compose up -d employee-db                 # PostgreSQL 16 on :5433; init.sql creates the schema
+docker compose up -d employee-db                 # PostgreSQL 16 on 127.0.0.1:5433; init.sql creates the schema
 docker exec -i employee-db psql -U hr_user -d hr_db -v ON_ERROR_STOP=1 < ../../TestData/seed_benchmark.sql
 docker run -d --name middleware-mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit   # optional, failure e-mails
 ```
 
-Then start each service in its own terminal (venv active, from `Camel/employee-api`):
+Then start each service in its own terminal (venv active, from `Camel/employee-api`). `SRC_PORT` is the source API port. Use `8000`, or another free port such as `8010`; if you run the source API as a container instead, set `SOURCE_API_PORT` to the same value:
 
 ```bash
-python -m uvicorn main:app --host 127.0.0.1 --port 8000                       # source API
+export SRC_PORT=8000
+python -m uvicorn main:app --host 127.0.0.1 --port $SRC_PORT                  # source API
 python -m uvicorn destination.target_api:app --host 127.0.0.1 --port 9083     # destination, no faults
+```
+
+**Camel option A, in Docker (no Java on the server).** Linux only. The container uses host networking, so it reaches the source API, the destination API and Mailpit on `127.0.0.1` exactly like the native run. Camel's token cache, v2 contract and batch size 150 are the defaults.
+
+```bash
+mkdir -p integrations/camel/evidence            # run logs; the Camel container user is uid 1000
+SOURCE_API_PORT=$SRC_PORT docker compose --profile camel up -d --build camel
+docker compose logs -f camel                     # first start downloads Camel jars, allow a few minutes
+```
+
+**Camel option B, native** (Java 21 + `camel` CLI):
+
+```bash
 cd integrations/camel && \
+LAB_SOURCE_URL=http://127.0.0.1:$SRC_PORT \
 LAB_SOURCE_CLIENT_ID=mweval LAB_SOURCE_CLIENT_SECRET=secret \
 LAB_TARGET_CLIENT_ID=lab-destination LAB_TARGET_CLIENT_SECRET=lab-destination-secret \
 camel run integration.camel.yaml attendance-batch.camel.yaml --profile=prod --port=8080
-python -m uvicorn frontend.console:app --host 127.0.0.1 --port 5173           # optional console
 ```
 
-Health: `curl 127.0.0.1:8000/health`, `:9083/health`, `:8080/health`.
+Optional console (it follows `LAB_SOURCE_URL` too):
+
+```bash
+LAB_SOURCE_URL=http://127.0.0.1:$SRC_PORT python -m uvicorn frontend.console:app --host 127.0.0.1 --port 5173
+```
+
+Health: `curl 127.0.0.1:$SRC_PORT/health`, `:9083/health`, `:8080/health`.
 
 ### WSO2 stack (Linux or Windows)
 
@@ -133,16 +158,14 @@ API docs: source `/docs`, destination `/docs`. For reconciliation, use source `G
 
 ## 7. Known issues (as shipped)
 
-1. **The two stacks are not configured identically.** Camel's active employee contract is **v1** (6 fields) with attendance **batch size 50**. WSO2's is **v2** (7 fields, `EmployeeCode`) with **batch size 150**. Pick one for a fair comparison:
-   * Camel: copy the three files from `change_management/v2/` (`integration.camel.yaml`, `employee.xsd`, `employee.xml.ftl`) into `integrations/camel/`, set `batch.limit` in `integrations/camel/application.properties`, and restart Camel.
-   * WSO2: switch the contract in the console's release management.
+1. **Both stacks now run the same settings:** employee contract **v2** (7 fields, `EmployeeCode`), attendance **batch size 150**, and cached OAuth tokens. Camel ships that way. WSO2 needs v2 selected in its console's release management if it is not already. Camel's change-management tool (`change_management/`) can still switch Camel back to v1/50, but its "updated" profile is v2/150 now. Check `integrations/camel/application.properties` (`batch.limit=150`) before a timed run.
 2. **WSO2 injects faults by default.** `docker-compose.wso2.yml` hard-codes failures on employees 12–15 (503 ×2, 401, 422, 503 ×3) and attendance 2–5, for the error-handling demo. For clean timings, create `docker-compose.nofault.yml` containing `services: {wso2-target: {environment: {LAB_SEEDED_INCIDENTS: '[]'}}}` and add `-f docker-compose.nofault.yml` to the compose commands. Note that `wso2_launcher.py` always uses the base file.
 3. **Camel's `start-demo.cmd` / `demo_launcher.py` are Windows-only demo launchers.** They inject faults on the first 5 pending IDs and expect the laptop's existing `employee-db` container. Use the manual steps above on the server.
-4. **Token handling differs.** Camel requests a new source token and a new destination token on every employee sync. WSO2 caches tokens until expiry. Expect this to show up in Camel's per-record latency. It's a design difference, not a test error.
+4. **Token caching (matches WSO2).** Camel keeps the source and destination tokens in memory and reuses each until `token.cache.seconds` (570 s, i.e. the 600 s token lifetime minus 30 s, as in WSO2). A 401 forces one refresh and replay. The cache is lost on a Camel restart, and Camel's own token calls are no longer visible per employee in the evidence events (only the refreshes are). The direct-API baseline should cache tokens the same way for a fair comparison.
 5. **Seeding differences.** Camel's `seed.py` marks employees 1–10 as SYNCED and has no `--all-pending` option. WSO2's auto-seed creates 200 employees, all PENDING. Use `seed_benchmark.sql` for identical data.
 6. **Source API limit differs.** Camel's copy of `main.py` caps `/attendance/pending.csv` at 500 rows per request and WSO2's caps it at 1,000. Camel's console also rejects a batch size above 500.
-7. **Camel tests: 2 of 28 fail as shipped.** `test_v1_v2_xsd_contracts` and `test_pending_preview` assume v2 / batch 100 is active, but v1 / 50 is. All WSO2 tests pass (48 Python + 24 JavaScript).
-8. **The WSO2 folder contains an older copy of the Camel files** (`integrations/camel/`, `start-camel.cmd`, `start-demo.cmd`, `change_management/`). WSO2's tests and contract generator read the XSDs from there, so it is kept. **Run Camel only from `Camel/employee-api`.**
-9. **Generic Docker names in the Camel compose file.** `Camel/employee-api/docker-compose.yml` uses the container name `employee-db`, publishes port 5433 on all host interfaces, and uses the volume `employee_pgdata`. Check that the server has no existing container or volume with those names, and firewall or tunnel the port. The WSO2 services publish on 127.0.0.1 only.
+7. **Test status.** The Camel tests that don't need PostgreSQL pass (27 passed, 1 skipped), as do all WSO2 tests (48 Python + 24 JavaScript). **Not exercised:** the Camel route changes (token cache, v2/150) and the Camel container were checked against Camel's source and docs, but Camel itself was not started and the image was not built (no Maven Central or Docker daemon in the build environment). Smoke-test them first: run a single employee sync twice and confirm the second makes no `/oauth/token` call.
+8. **The WSO2 folder contains an older copy of the Camel files** (`integrations/camel/`, `start-camel.cmd`, `start-demo.cmd`, `change_management/`). It is still v2 / batch 100 and has no token cache. WSO2's tests and contract generator read the XSDs from there, so it is kept. **Run Camel only from `Camel/employee-api`.**
+9. **Generic Docker names in the Camel compose file.** `Camel/employee-api/docker-compose.yml` uses the container names `employee-db`, `employee-api` and `camel-runtime`, and the volumes `employee_pgdata` and `camel_m2`. Check that the server has none of those. PostgreSQL is now published on 127.0.0.1 only. The source API port still listens on all interfaces by default (set `SOURCE_API_BIND=127.0.0.1` to restrict it). The WSO2 services publish on 127.0.0.1 only.
 10. **`batch/in/employees_batch.csv` (300 rows, 24 deliberately invalid) is validation data from the 200-employee seed.** It is not benchmark input, and its 4 "duplicate email" rows point at employees above 150. No integration flow reads it.
 11. **Lab-only security.** Static demo credentials on the Camel stack, no TLS, and no inbound auth on Camel's endpoints. Keep everything on the dev server or a private network.

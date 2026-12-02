@@ -3,10 +3,17 @@
 #   docker network create mweval          # only if the mocks stack is not running (harmless if it exists)
 #   docker compose up -d employee-db       # just the database (run the API on your laptop with uvicorn)
 #   docker compose up -d --build           # database + API container
+#   docker compose --profile camel up -d --build camel   # optional: Apache Camel runtime in Docker (see integrations/camel/Dockerfile)
 #
-#   Postgres from your laptop : localhost:5433  (user hr_user / password hr_pass / db hr_db)
-#   API from your laptop      : http://localhost:8000   (Swagger UI: /docs)
-#   From another container    : employee-db:5432 and http://employee-api:8000   (network "mweval")
+#   Host ports are configurable (shell env vars or a .env file next to this file; defaults in brackets):
+#     SOURCE_API_PORT [8000]    host port of the source API         SOURCE_API_BIND [0.0.0.0]  interface it listens on
+#     DB_PORT         [5433]    host port of PostgreSQL             DB_BIND         [127.0.0.1] PostgreSQL is loopback-only by default
+#     CAMEL_PORT      [8080]    Camel HTTP port (camel profile)     LAB_SOURCE_CLIENT_ID/SECRET, LAB_TARGET_CLIENT_ID/SECRET, LAB_TARGET_URL, LAB_SMTP_HOST/PORT (camel profile)
+#   Example when 8000 is taken:  SOURCE_API_PORT=8010 docker compose up -d --build
+#
+#   Postgres from the host    : 127.0.0.1:${DB_PORT:-5433}  (user hr_user / password hr_pass / db hr_db)
+#   API from the host         : http://localhost:${SOURCE_API_PORT:-8000}   (Swagger UI: /docs)
+#   From another container    : employee-db:5432 and http://employee-api:8000   (network "mweval"; unaffected by the host ports)
 services:
   employee-db:
     image: postgres:16
@@ -15,7 +22,7 @@ services:
       POSTGRES_USER: hr_user
       POSTGRES_PASSWORD: hr_pass
       POSTGRES_DB: hr_db
-    ports: ["5433:5432"]
+    ports: ["${DB_BIND:-127.0.0.1}:${DB_PORT:-5433}:5432"]
     volumes:
       - employee_pgdata:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
@@ -38,11 +45,41 @@ services:
       TOKEN_TTL_SECONDS: "600"
       CLIENT_ID: mweval
       CLIENT_SECRET: secret
-    ports: ["8000:8000"]
+    ports: ["${SOURCE_API_BIND:-0.0.0.0}:${SOURCE_API_PORT:-8000}:8000"]
     networks: [mweval]
+
+  # Apache Camel 4.22.0 runtime (optional, profile "camel"). Uses host networking so it reaches the source API,
+  # the destination API (uvicorn on 127.0.0.1:9083) and Mailpit exactly like the native `camel run` does.
+  # Linux only. Create the evidence folder first:  mkdir -p integrations/camel/evidence
+  camel:
+    profiles: ["camel"]
+    build: ./integrations/camel
+    container_name: camel-runtime
+    network_mode: host
+    command: ["run", "integration.camel.yaml", "attendance-batch.camel.yaml", "--profile=prod", "--port=${CAMEL_PORT:-8080}"]
+    environment:
+      LAB_SOURCE_URL: http://127.0.0.1:${SOURCE_API_PORT:-8000}
+      LAB_TARGET_URL: ${LAB_TARGET_URL:-http://127.0.0.1:9083}
+      LAB_SMTP_HOST: ${LAB_SMTP_HOST:-127.0.0.1}
+      LAB_SMTP_PORT: ${LAB_SMTP_PORT:-1025}
+      LAB_SOURCE_CLIENT_ID: ${LAB_SOURCE_CLIENT_ID:-mweval}
+      LAB_SOURCE_CLIENT_SECRET: ${LAB_SOURCE_CLIENT_SECRET:-secret}
+      LAB_TARGET_CLIENT_ID: ${LAB_TARGET_CLIENT_ID:-lab-destination}
+      LAB_TARGET_CLIENT_SECRET: ${LAB_TARGET_CLIENT_SECRET:-lab-destination-secret}
+    volumes:
+      - ./integrations/camel/evidence:/app/evidence
+      - camel_m2:/home/ubuntu/.m2
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:$${CAMEL_PORT:-8080}/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 240s
+    restart: unless-stopped
 
 volumes:
   employee_pgdata:
+  camel_m2:
 
 networks:
   mweval:

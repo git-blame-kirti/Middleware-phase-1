@@ -1,0 +1,6 @@
+evidence
+.camel-jbang
+*.ps1
+*.md
+Dockerfile
+.dockerignore

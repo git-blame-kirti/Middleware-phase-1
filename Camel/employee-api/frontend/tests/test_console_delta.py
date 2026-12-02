@@ -8,7 +8,7 @@ m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 def test_pending_preview(monkeypatch):
     monkeypatch.setattr(m,'token_headers',lambda _: {})
     def request(service,method,path,**kwargs):
-        assert path=='/attendance/pending.csv?limit=100'
+        assert path=='/attendance/pending.csv?limit=150'
         return httpx.Response(200,text='attendance_id,source_version\n20,2\n',headers={'Content-Type':'text/csv','X-Total-Count':'1200','X-Pending-Count':'1'})
     monkeypatch.setattr(m,'request',request)
     r=TestClient(m.app).get('/ui/attendance').json()

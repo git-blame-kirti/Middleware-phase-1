@@ -1,3 +1,11 @@
+# Release notes - dev-server alignment (Camel matches WSO2)
+
+* **Defaults changed to match the WSO2 stack:** employee contract v2 (`EmployeeCode`) and batch limit **150** are now the active Camel configuration, the change-management "updated" profile is v2/150, and `change_management/v1` remains the baseline/rollback (v1/50). The tool's baseline and rollback phases still switch Camel back to v1/50.
+* **OAuth token cache:** `direct:source-token` and `direct:target-token` reuse the last token (Camel global variables `srcToken`/`tgtToken` with an expiry stamp) until `token.cache.seconds` (570) has passed. A 401 still forces one refresh (`*-token-fetch` routes) and replay. All three route sets (active, `v1/`, `v2/`) carry the same change.
+* **Docker:** `integrations/camel/Dockerfile` (official `apache/camel-jbang:4.22.0`) and a `camel` profile in `docker-compose.yml` (Linux, host networking).
+* **Configurable endpoints and ports:** `LAB_SOURCE_URL`, `LAB_TARGET_URL`, `LAB_SMTP_HOST`, `LAB_SMTP_PORT` are read by `application.properties`; compose host ports `SOURCE_API_PORT`, `DB_PORT`, `CAMEL_PORT`, and bind addresses `SOURCE_API_BIND`, `DB_BIND`. PostgreSQL is published on 127.0.0.1 by default.
+* Not yet run against a live Camel runtime or Docker daemon; see DEVSERVER.md known issue 7.
+
 # POC04 presentation-ready release
 
 Original frontend and all runtime integration code unchanged from the preceding POC04 release. Adds version snapshots, offline release-control menu, unsigned-script-free Camel launcher and actual-run comparison report. See POC04_DEMO.md. 28 automated tests passed; live acceptance pending.

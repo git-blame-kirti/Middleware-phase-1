@@ -43,8 +43,8 @@ def test_version_cycle_and_evidence(lab):
     p=lab/'application.properties'; p.write_bytes(p.read_bytes()+b'\ncustom.setting=preserved\n')
     cm.apply('baseline'); assert b'batch.limit=50' in p.read_bytes()
     seed('baseline1','v1',50); assert cm.capture()['employee']['employee_id']==14
-    cm.apply('updated'); assert b'batch.limit=100' in p.read_bytes()
-    seed('updated1','v2',100,'EMP-14'); assert cm.capture()['batch']['full_limit_demonstrated']
+    cm.apply('updated'); assert b'batch.limit=150' in p.read_bytes()
+    seed('updated1','v2',150,'EMP-14'); assert cm.capture()['batch']['full_limit_demonstrated']
     cm.apply('rollback'); seed('rollback1','v1',50,'EMP-14'); cm.capture()
     report=cm.report().read_text(); assert 'baseline1' in report and 'updated1' in report and 'rollback1' in report and 'EMP-14' in report and '&lt;EmployeeCode&gt;' in report
     assert b'custom.setting=preserved' in p.read_bytes()

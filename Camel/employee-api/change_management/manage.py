@@ -18,7 +18,7 @@ EVIDENCE = CAMEL / 'evidence'
 OUTPUT = ROOT / 'change_management' / 'evidence'
 CONTRACT = ('employee.xml.ftl', 'employee.xsd', 'integration.camel.yaml')
 FILES = ('application.properties',) + CONTRACT
-PHASES = {'baseline': ('v1', 50), 'updated': ('v2', 100), 'rollback': ('v1', 50)}
+PHASES = {'baseline': ('v1', 50), 'updated': ('v2', 150), 'rollback': ('v1', 50)}
 FIELDS = ('EmployeeId', 'FullName', 'Email', 'Department', 'Designation', 'Status')
 RUN = re.compile(r'[A-Za-z0-9_-]{1,128}')
 
@@ -210,7 +210,7 @@ def report():
     out = ['<!doctype html><html lang="en"><meta charset="utf-8"><title>POC 04 | Change management evidence</title>',
            '<style>body{font:15px/1.5 system-ui,sans-serif;color:#20252b;max-width:1100px;margin:40px auto;padding:0 24px}h1{font-size:30px}h2{font-size:22px;margin-top:32px}table{border-collapse:collapse;width:100%}th,td{padding:10px;text-align:left;border-bottom:1px solid #cdd2d8;vertical-align:top}th{background:#f2f4f6}pre{background:#f4f5f6;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}details{margin:12px 0}small{color:#555}section{break-inside:avoid}@media print{body{margin:0}details{display:block}}</style>',
            '<h1>POC 04 — Change management</h1><p>Apache Camel · Local synthetic HR integration · Recorded evidence, not simulated results</p>',
-           '<h2>Change requests</h2><table><tr><th>Request</th><th>Baseline</th><th>Updated</th><th>Rollback</th></tr><tr><td>CR-01 · Batch limit</td><td>50</td><td>100</td><td>50</td></tr><tr><td>CR-02 · XML contract</td><td>6 fields</td><td>7 fields (EmployeeCode)</td><td>6 fields; enriched destination retained</td></tr></table>',
+           '<h2>Change requests</h2><table><tr><th>Request</th><th>Baseline</th><th>Updated</th><th>Rollback</th></tr><tr><td>CR-01 · Batch limit</td><td>50</td><td>150</td><td>50</td></tr><tr><td>CR-02 · XML contract</td><td>6 fields</td><td>7 fields (EmployeeCode)</td><td>6 fields; enriched destination retained</td></tr></table>',
            '<h2>Observed results</h2><table><tr><th>Measure</th><th>Baseline</th><th>Updated</th><th>Rollback</th></tr>']
     def cell(phase, fn):
         return esc(fn(captures[phase])) if phase in captures else 'Not captured'
@@ -239,7 +239,7 @@ def report():
 
 def main():
     while True:
-        print('\nPOC 04 | CHANGE MANAGEMENT\n1 Apply baseline (V1 / 50)\n2 Apply change (V2 / 100)\n3 Apply rollback (V1 / 50)\n4 Capture actual run evidence\n5 Open comparison report\n6 Show current configuration\n0 Exit')
+        print('\nPOC 04 | CHANGE MANAGEMENT\n1 Apply baseline (V1 / 50)\n2 Apply change (V2 / 150)\n3 Apply rollback (V1 / 50)\n4 Capture actual run evidence\n5 Open comparison report\n6 Show current configuration\n0 Exit')
         try:
             choice = input('Select: ').strip()
             if choice == '0': return
