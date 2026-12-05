@@ -75,7 +75,7 @@
               simple: ${null}
           - setProperty:
               name: httpUrl
-              simple: '{{src.api}}/attendance/pending.csv?limit={{batch.limit:50}}&throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
+              simple: '{{src.api}}{{src.attendance.path}}?limit={{batch.limit:50}}&throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
           - choice:
               when:
               - simple: "${exchangeProperty.recoveryId} != null && ${exchangeProperty.recoveryId} regex '^[1-9][0-9]{0,9}$'"
@@ -419,7 +419,7 @@
                     constant: application/json
                 - setProperty:
                     name: httpUrl
-                    simple: '{{tgt.api}}/registry/attendance?throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
+                    simple: '{{tgt.api}}{{tgt.attendance.path}}?throwExceptionOnFailure=false&connectTimeout={{retry.connect.ms:1500}}&responseTimeout={{retry.response.ms:3000}}&automaticRetriesDisabled=true'
                 - setProperty:
                     name: authService
                     constant: target

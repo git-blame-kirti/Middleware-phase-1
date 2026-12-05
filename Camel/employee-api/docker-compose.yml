@@ -58,7 +58,7 @@ services:
     network_mode: host
     command: ["run", "integration.camel.yaml", "attendance-batch.camel.yaml", "--profile=prod", "--port=${CAMEL_PORT:-8080}"]
     environment:
-      LAB_SOURCE_URL: http://127.0.0.1:${SOURCE_API_PORT:-8000}
+      LAB_SOURCE_URL: ${LAB_SOURCE_URL:-http://127.0.0.1:${SOURCE_API_PORT:-8000}}
       LAB_TARGET_URL: ${LAB_TARGET_URL:-http://127.0.0.1:9083}
       LAB_SMTP_HOST: ${LAB_SMTP_HOST:-127.0.0.1}
       LAB_SMTP_PORT: ${LAB_SMTP_PORT:-1025}
@@ -66,6 +66,17 @@ services:
       LAB_SOURCE_CLIENT_SECRET: ${LAB_SOURCE_CLIENT_SECRET:-secret}
       LAB_TARGET_CLIENT_ID: ${LAB_TARGET_CLIENT_ID:-lab-destination}
       LAB_TARGET_CLIENT_SECRET: ${LAB_TARGET_CLIENT_SECRET:-lab-destination-secret}
+      # Optional per-environment overrides (passed through only when set; defaults live in application.properties)
+      LAB_SOURCE_USERNAME:
+      LAB_SOURCE_TOKEN_PATH:
+      LAB_SOURCE_EMPLOYEE_PATH:
+      LAB_SOURCE_ATTENDANCE_PATH:
+      LAB_TARGET_TOKEN_PATH:
+      LAB_TARGET_EMPLOYEE_PATH:
+      LAB_TARGET_ATTENDANCE_PATH:
+      LAB_CONTRACT_VERSION:
+      LAB_ALERT_FROM:
+      LAB_ALERT_TO:
     volumes:
       - ./integrations/camel/evidence:/app/evidence
       - camel_m2:/home/ubuntu/.m2
