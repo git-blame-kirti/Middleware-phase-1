@@ -1,0 +1,48 @@
+# HCM -> OneInspira sync (Flow A) on the DEV server. Separate from the Phase 1 stack in docker-compose.yml:
+# own project name, own container name, own volumes, ports 18000+ (bound to 127.0.0.1), joins the existing
+# "oneinspira-prod" network so it can reach vault-server and postgres-prod by name.
+#
+#   cp .env.hcm-dev.example .env.hcm-dev      # then fill in VAULT_TOKEN (and HCM_USERNAME/HCM_PASSWORD when available)
+#   docker compose -f docker-compose.hcm-dev.yml --env-file .env.hcm-dev up -d --build
+#   curl -s http://127.0.0.1:18080/health
+#   curl -s http://127.0.0.1:18080/hcm-sync/db-check
+#   curl -s http://127.0.0.1:18080/hcm-sync/hcm-check
+#   curl -s http://127.0.0.1:18081/observe/metrics | head
+name: camel-hcm-sync
+services:
+  camel-hcm-sync:
+    build: ./integrations/camel
+    image: camel-hcm-sync:dev
+    container_name: camel-hcm-sync
+    restart: unless-stopped
+    networks: [oneinspira-prod]
+    ports:
+      - "127.0.0.1:${HCM_SYNC_HTTP_PORT:-18080}:8080"
+      - "127.0.0.1:${HCM_SYNC_MGMT_PORT:-18081}:9876"
+    environment:
+      CAMEL_VAULT_HASHICORP_TOKEN: ${VAULT_TOKEN:?VAULT_TOKEN must be set in .env.hcm-dev}
+      VAULT_HOST: ${VAULT_HOST:-vault-server}
+      VAULT_PORT: ${VAULT_PORT:-8200}
+      VAULT_SCHEME: ${VAULT_SCHEME:-http}
+      HCM_BASE_URL: ${HCM_BASE_URL:-https://eijs-test.fa.em2.oraclecloud.com}
+      HCM_USERNAME: ${HCM_USERNAME:-}
+      HCM_PASSWORD: ${HCM_PASSWORD:-}
+      JDK_JAVA_OPTIONS: -Xmx512m
+    command: ["run", "hcm-sync.camel.yaml", "--profile=hcm", "--port=8080", "--observe",
+              "--dep=camel:hashicorp-vault", "--dep=camel:sql", "--dep=org.postgresql:postgresql:42.7.4"]
+    mem_limit: 1g
+    volumes:
+      - hcm_evidence:/app/evidence
+      - hcm_m2:/home/ubuntu/.m2
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 240s
+      retries: 20
+volumes:
+  hcm_evidence:
+  hcm_m2:
+networks:
+  oneinspira-prod:
+    external: true

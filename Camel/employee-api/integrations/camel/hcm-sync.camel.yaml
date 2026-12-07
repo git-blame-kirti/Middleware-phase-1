@@ -1,0 +1,136 @@
+# HCM -> OneInspira sync (Flow A) - DEV deployment, step 1: connectivity checks only.
+# Nothing here writes to any database. The sync itself (dry run first) is added once the field mapping is approved.
+#
+#   GET /health              liveness of this Camel runtime
+#   GET /hcm-sync/db-check   connects to the OneInspira DB as the READ-ONLY user (credentials from Vault) and counts rows
+#   GET /hcm-sync/hcm-check  calls the Oracle HCM workers API once (needs HCM_USERNAME/HCM_PASSWORD); returns only status + count
+#
+# Metrics (Prometheus format) on the management port: http://<container>:9876/observe/metrics
+- beans:
+  - name: hcmReaderDs
+    type: org.postgresql.ds.PGSimpleDataSource
+    properties:
+      url: 'jdbc:postgresql://{{hcm.db.host}}:{{hcm.db.port}}/{{hcm.db.name}}'
+      user: '{{hcm.db.reader.user}}'
+      password: '{{hcm.db.reader.password}}'
+- route:
+    id: hcm-health
+    from:
+      uri: platform-http:/health?httpMethodRestrict=GET
+      steps:
+      - removeHeaders:
+          pattern: '*'
+      - setHeader:
+          name: Content-Type
+          constant: application/json
+      - setBody:
+          constant: '{"status":"UP","runtime":"Apache Camel","service":"hcm-sync"}'
+- route:
+    id: hcm-db-check
+    from:
+      uri: platform-http:/hcm-sync/db-check?httpMethodRestrict=GET
+      steps:
+      - doTry:
+          steps:
+          - removeHeaders:
+              pattern: '*'
+          - setBody:
+              simple: ${null}
+          - to:
+              uri: 'sql:select current_user as db_user, current_database() as db_name, (select count(*) from v_employees) as employees, (select count(*) from departments) as departments, (select count(*) from grades) as grades, (select count(*) from locations) as locations?dataSource=#hcmReaderDs&outputType=SelectOne'
+          - marshal:
+              json:
+                library: Jackson
+          - setHeader:
+              name: Content-Type
+              constant: application/json
+          doCatch:
+          - exception:
+            - java.lang.Exception
+            steps:
+            - log:
+                loggingLevel: WARN
+                message: 'HCM_SYNC db-check failed: ${exception.class.name}: ${exception.message}'
+            - removeHeaders:
+                pattern: '*'
+            - setHeader:
+                name: CamelHttpResponseCode
+                constant: 503
+            - setHeader:
+                name: Content-Type
+                constant: application/json
+            - setBody:
+                simple: '{"status":"ERROR","check":"db","error":"${exception.class.simpleName}"}'
+- route:
+    id: hcm-source-check
+    from:
+      uri: platform-http:/hcm-sync/hcm-check?httpMethodRestrict=GET
+      steps:
+      - removeHeaders:
+          pattern: '*'
+      - choice:
+          when:
+          - simple: '${properties:hcm.username:} == '''' || ${properties:hcm.password:} == '''''
+            steps:
+            - setHeader:
+                name: Content-Type
+                constant: application/json
+            - setHeader:
+                name: CamelHttpResponseCode
+                constant: 503
+            - setBody:
+                constant: '{"status":"NOT_CONFIGURED","check":"hcm","message":"Set HCM_USERNAME and HCM_PASSWORD (test integration user from Tushar)"}'
+          otherwise:
+            steps:
+            - doTry:
+                steps:
+                - setHeader:
+                    name: CamelHttpMethod
+                    constant: GET
+                - setBody:
+                    simple: ${null}
+                - toD:
+                    uri: '{{hcm.base.url}}{{hcm.workers.path}}?limit=1&onlyData=true&fields=PersonNumber&throwExceptionOnFailure=false&authMethod=Basic&authenticationPreemptive=true&authUsername=RAW({{hcm.username}})&authPassword=RAW({{hcm.password}})&connectTimeout=10000&responseTimeout=30000'
+                - setProperty:
+                    name: hcmHttp
+                    simple: ${header.CamelHttpResponseCode}
+                - setProperty:
+                    name: hcmCount
+                    jsonpath:
+                      expression: $.count
+                      suppressExceptions: true
+                - removeHeaders:
+                    pattern: '*'
+                - setHeader:
+                    name: Content-Type
+                    constant: application/json
+                - choice:
+                    when:
+                    - simple: ${exchangeProperty.hcmHttp} == 200
+                      steps:
+                      - setBody:
+                          simple: '{"status":"OK","check":"hcm","hcm_http":200,"records_returned":"${exchangeProperty.hcmCount}"}'
+                    otherwise:
+                      steps:
+                      - setHeader:
+                          name: CamelHttpResponseCode
+                          constant: 502
+                      - setBody:
+                          simple: '{"status":"ERROR","check":"hcm","hcm_http":"${exchangeProperty.hcmHttp}"}'
+                doCatch:
+                - exception:
+                  - java.lang.Exception
+                  steps:
+                  - log:
+                      loggingLevel: WARN
+                      message: 'HCM_SYNC hcm-check failed: ${exception.class.name}'
+                  - removeHeaders:
+                      pattern: '*'
+                  - setHeader:
+                      name: CamelHttpResponseCode
+                      constant: 503
+                  - setHeader:
+                      name: Content-Type
+                      constant: application/json
+                  - setBody:
+                      simple: '{"status":"ERROR","check":"hcm","error":"${exception.class.simpleName}"}'
