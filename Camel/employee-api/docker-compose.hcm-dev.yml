@@ -2,11 +2,12 @@
 # own project name, own container name, own volumes, ports 18000+ (bound to 127.0.0.1), joins the existing
 # "oneinspira-prod" network so it can reach vault-server and postgres-prod by name.
 #
-#   cp .env.hcm-dev.example .env.hcm-dev      # then fill in VAULT_TOKEN (and HCM_USERNAME/HCM_PASSWORD when available)
+#   cp .env.hcm-dev.example .env.hcm-dev      # only the Vault token is secret; DB and HCM logins are read from Vault
 #   docker compose -f docker-compose.hcm-dev.yml --env-file .env.hcm-dev up -d --build
 #   curl -s http://127.0.0.1:18080/health
 #   curl -s http://127.0.0.1:18080/hcm-sync/db-check
 #   curl -s http://127.0.0.1:18080/hcm-sync/hcm-check
+#   curl -s -X POST http://127.0.0.1:18080/hcm-sync/flow-a/run          # dry run, writes nothing; report in /app/evidence/hcm
 #   curl -s http://127.0.0.1:18081/observe/metrics | head
 name: camel-hcm-sync
 services:
@@ -24,12 +25,23 @@ services:
       VAULT_HOST: ${VAULT_HOST:-vault-server}
       VAULT_PORT: ${VAULT_PORT:-8200}
       VAULT_SCHEME: ${VAULT_SCHEME:-http}
-      HCM_BASE_URL: ${HCM_BASE_URL:-https://eijs-test.fa.em2.oraclecloud.com}
-      HCM_USERNAME: ${HCM_USERNAME:-}
-      HCM_PASSWORD: ${HCM_PASSWORD:-}
+      # HCM login (hcm_base_url, hcm_user, hcm_password) comes from Vault, not from this file.
+      HCM_API_ENABLED: ${HCM_API_ENABLED:-false}
+      HCM_WORKERS_PATH: ${HCM_WORKERS_PATH:-/hcmRestApi/resources/11.13.18.05/workers}
+      HCM_PAGE_SIZE: ${HCM_PAGE_SIZE:-100}
+      HCM_SYNC_MODE: ${HCM_SYNC_MODE:-dry-run}
+      HCM_MATCH_HCM_FIELD: ${HCM_MATCH_HCM_FIELD:-PersonNumber}
+      HCM_MATCH_PREFIX: ${HCM_MATCH_PREFIX:-}
+      HCM_MATCH_ONEINSPIRA_COLUMN: ${HCM_MATCH_ONEINSPIRA_COLUMN:-employee_id}
+      HCM_ALERT_ENABLED: ${HCM_ALERT_ENABLED:-false}
+      LAB_SMTP_HOST: ${LAB_SMTP_HOST:-127.0.0.1}
+      LAB_SMTP_PORT: ${LAB_SMTP_PORT:-1025}
+      LAB_ALERT_FROM: ${LAB_ALERT_FROM:-camel-hcm-sync@oneinspira.local}
+      LAB_ALERT_TO: ${LAB_ALERT_TO:-middleware-alerts@oneinspira.local}
       JDK_JAVA_OPTIONS: -Xmx512m
-    command: ["run", "hcm-sync.camel.yaml", "--profile=hcm", "--port=8080", "--observe",
-              "--dep=camel:hashicorp-vault", "--dep=camel:sql", "--dep=org.postgresql:postgresql:42.7.4"]
+    command: ["run", "hcm-sync.camel.yaml", "HcmSyncFlow.java", "--profile=hcm", "--port=8080", "--observe",
+              "--dep=camel:hashicorp-vault", "--dep=camel:sql", "--dep=camel:jackson", "--dep=camel:mail",
+              "--dep=org.postgresql:postgresql:42.7.4"]
     mem_limit: 1g
     volumes:
       - hcm_evidence:/app/evidence

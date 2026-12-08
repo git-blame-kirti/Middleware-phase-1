@@ -1,9 +1,11 @@
-# HCM -> OneInspira sync (Flow A) - DEV deployment, step 1: connectivity checks only.
-# Nothing here writes to any database. The sync itself (dry run first) is added once the field mapping is approved.
+# HCM -> OneInspira sync (Flow A) - DEV deployment: connectivity checks (this file) and the sync (HcmSyncFlow.java).
+# Nothing in this file writes to any database.
 #
 #   GET /health              liveness of this Camel runtime
 #   GET /hcm-sync/db-check   connects to the OneInspira DB as the READ-ONLY user (credentials from Vault) and counts rows
-#   GET /hcm-sync/hcm-check  calls the Oracle HCM workers API once (needs HCM_USERNAME/HCM_PASSWORD); returns only status + count
+#   GET /hcm-sync/destination-check verifies the writer account and database with a SELECT only
+#   GET /hcm-sync/hcm-check  calls the Oracle HCM workers API once (login from Vault keys hcm_user/hcm_password); returns only status + count
+#   POST /hcm-sync/flow-a/run the sync itself, in HcmSyncFlow.java (dry run unless ?mode=apply and HCM_SYNC_MODE=apply)
 #
 # Metrics (Prometheus format) on the management port: http://<container>:9876/observe/metrics
 - beans:
@@ -13,6 +15,12 @@
       url: 'jdbc:postgresql://{{hcm.db.host}}:{{hcm.db.port}}/{{hcm.db.name}}'
       user: '{{hcm.db.reader.user}}'
       password: '{{hcm.db.reader.password}}'
+  - name: hcmWriterDs
+    type: org.postgresql.ds.PGSimpleDataSource
+    properties:
+      url: 'jdbc:postgresql://{{hcm.db.host}}:{{hcm.db.port}}/{{hcm.db.name}}'
+      user: '{{hcm.db.writer.user}}'
+      password: '{{hcm.db.writer.password}}'
 - route:
     id: hcm-health
     from:
@@ -62,6 +70,42 @@
             - setBody:
                 simple: '{"status":"ERROR","check":"db","error":"${exception.class.simpleName}"}'
 - route:
+    id: hcm-destination-check
+    from:
+      uri: platform-http:/hcm-sync/destination-check?httpMethodRestrict=GET
+      steps:
+      - doTry:
+          steps:
+          - removeHeaders:
+              pattern: '*'
+          - setBody:
+              simple: ${null}
+          - to:
+              uri: 'sql:select current_user as db_user, current_database() as db_name?dataSource=#hcmWriterDs&outputType=SelectOne'
+          - marshal:
+              json:
+                library: Jackson
+          - setHeader:
+              name: Content-Type
+              constant: application/json
+          doCatch:
+          - exception:
+            - java.lang.Exception
+            steps:
+            - log:
+                loggingLevel: WARN
+                message: 'HCM_SYNC destination-check failed: ${exception.class.name}: ${exception.message}'
+            - removeHeaders:
+                pattern: '*'
+            - setHeader:
+                name: CamelHttpResponseCode
+                constant: 503
+            - setHeader:
+                name: Content-Type
+                constant: application/json
+            - setBody:
+                simple: '{"status":"ERROR","check":"destination","error":"${exception.class.simpleName}"}'
+- route:
     id: hcm-source-check
     from:
       uri: platform-http:/hcm-sync/hcm-check?httpMethodRestrict=GET
@@ -70,7 +114,7 @@
           pattern: '*'
       - choice:
           when:
-          - simple: '${properties:hcm.username:} == '''' || ${properties:hcm.password:} == '''''
+          - simple: '${properties:hcm.api.enabled:false} != true || ${properties:hcm.workers.path:} == '''' || ${properties:hcm.username:} == '''' || ${properties:hcm.password:} == '''''
             steps:
             - setHeader:
                 name: Content-Type
@@ -79,7 +123,7 @@
                 name: CamelHttpResponseCode
                 constant: 503
             - setBody:
-                constant: '{"status":"NOT_CONFIGURED","check":"hcm","message":"Set HCM_USERNAME and HCM_PASSWORD (test integration user from Tushar)"}'
+                constant: '{"status":"NOT_CONFIGURED","check":"hcm","message":"Set HCM_API_ENABLED=true and ask the Vault admin to add hcm_user and hcm_password to secret/middleware/hcm-dev"}'
           otherwise:
             steps:
             - doTry:

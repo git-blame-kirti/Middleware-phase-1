@@ -1,0 +1,303 @@
+{
+  "items": [
+    {
+      "PersonId": 100000001,
+      "PersonNumber": "SYN0001",
+      "names": [
+        {
+          "FirstName": "Asha",
+          "LastName": "Rao",
+          "DisplayName": "Asha Rao",
+          "LegislationCode": "IN"
+        }
+      ],
+      "emails": [
+        {
+          "EmailType": "W1",
+          "EmailAddress": "asha.rao@synthetic.example",
+          "PrimaryFlag": true
+        }
+      ],
+      "workRelationships": [
+        {
+          "PeriodOfServiceId": 300000001,
+          "PrimaryFlag": true,
+          "WorkerType": "E",
+          "LegalEmployerName": "Synthetic Test LE",
+          "StartDate": "2015-04-01",
+          "TerminationDate": null,
+          "assignments": [
+            {
+              "AssignmentNumber": "ESYN0001",
+              "PrimaryAssignmentFlag": true,
+              "AssignmentStatusType": "ACTIVE_PROCESS",
+              "EffectiveStartDate": "2015-04-01",
+              "DepartmentId": "9001",
+              "DepartmentName": "SYN Leadership",
+              "LocationCode": "SYN-PUNE",
+              "GradeCode": "SYN-G10",
+              "BusinessTitle": "Chief Executive",
+              "JobCode": "SYN_JOB",
+              "managers": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "PersonId": 100000002,
+      "PersonNumber": "SYN0002",
+      "names": [
+        {
+          "FirstName": "Vikram",
+          "LastName": "Iyer",
+          "DisplayName": "Vikram Iyer",
+          "LegislationCode": "IN"
+        }
+      ],
+      "emails": [
+        {
+          "EmailType": "W1",
+          "EmailAddress": "vikram.iyer@synthetic.example",
+          "PrimaryFlag": true
+        }
+      ],
+      "workRelationships": [
+        {
+          "PeriodOfServiceId": 300000002,
+          "PrimaryFlag": true,
+          "WorkerType": "E",
+          "LegalEmployerName": "Synthetic Test LE",
+          "StartDate": "2017-06-12",
+          "TerminationDate": null,
+          "assignments": [
+            {
+              "AssignmentNumber": "ESYN0002",
+              "PrimaryAssignmentFlag": true,
+              "AssignmentStatusType": "ACTIVE_PROCESS",
+              "EffectiveStartDate": "2017-06-12",
+              "DepartmentId": "9002",
+              "DepartmentName": "SYN Engineering",
+              "LocationCode": "SYN-PUNE",
+              "GradeCode": "SYN-G08",
+              "BusinessTitle": "Head of Engineering",
+              "JobCode": "SYN_JOB",
+              "managers": [
+                {
+                  "ManagerAssignmentNumber": "ESYN0001",
+                  "ManagerType": "LINE_MANAGER",
+                  "EffectiveStartDate": "2017-06-12"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "PersonId": 100000003,
+      "PersonNumber": "SYN0003",
+      "names": [
+        {
+          "FirstName": "Neha",
+          "LastName": "Kulkarni",
+          "DisplayName": "Neha Kulkarni",
+          "LegislationCode": "IN"
+        }
+      ],
+      "emails": [
+        {
+          "EmailType": "W1",
+          "EmailAddress": "neha.kulkarni@synthetic.example",
+          "PrimaryFlag": true
+        }
+      ],
+      "workRelationships": [
+        {
+          "PeriodOfServiceId": 300000003,
+          "PrimaryFlag": true,
+          "WorkerType": "E",
+          "LegalEmployerName": "Synthetic Test LE",
+          "StartDate": "2019-01-07",
+          "TerminationDate": null,
+          "assignments": [
+            {
+              "AssignmentNumber": "ESYN0003",
+              "PrimaryAssignmentFlag": true,
+              "AssignmentStatusType": "ACTIVE_PROCESS",
+              "EffectiveStartDate": "2019-01-07",
+              "DepartmentId": "9002",
+              "DepartmentName": "SYN Engineering",
+              "LocationCode": "SYN-PUNE",
+              "GradeCode": "SYN-G05",
+              "BusinessTitle": "Engineering Manager",
+              "JobCode": "SYN_JOB",
+              "managers": [
+                {
+                  "ManagerAssignmentNumber": "ESYN0002",
+                  "ManagerType": "LINE_MANAGER",
+                  "EffectiveStartDate": "2019-01-07"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "PersonId": 100000004,
+      "PersonNumber": "SYN0004",
+      "names": [
+        {
+          "FirstName": "Rohan",
+          "LastName": "Mehta",
+          "DisplayName": "Rohan Mehta",
+          "LegislationCode": "IN"
+        }
+      ],
+      "emails": [
+        {
+          "EmailType": "W1",
+          "EmailAddress": "rohan.mehta@synthetic.example",
+          "PrimaryFlag": true
+        }
+      ],
+      "workRelationships": [
+        {
+          "PeriodOfServiceId": 300000004,
+          "PrimaryFlag": true,
+          "WorkerType": "E",
+          "LegalEmployerName": "Synthetic Test LE",
+          "StartDate": "2021-08-02",
+          "TerminationDate": "2026-11-30",
+          "assignments": [
+            {
+              "AssignmentNumber": "ESYN0004",
+              "PrimaryAssignmentFlag": true,
+              "AssignmentStatusType": "INACTIVE_PROCESS",
+              "EffectiveStartDate": "2021-08-02",
+              "DepartmentId": "9002",
+              "DepartmentName": "SYN Engineering",
+              "LocationCode": "SYN-PUNE",
+              "GradeCode": "SYN-G03",
+              "BusinessTitle": "Software Engineer",
+              "JobCode": "SYN_JOB",
+              "managers": [
+                {
+                  "ManagerAssignmentNumber": "ESYN0002",
+                  "ManagerType": "LINE_MANAGER",
+                  "EffectiveStartDate": "2021-08-02"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "PersonId": 100000005,
+      "PersonNumber": "SYN0005",
+      "names": [
+        {
+          "FirstName": "Priya",
+          "LastName": "Nair",
+          "DisplayName": "Priya Nair",
+          "LegislationCode": "IN"
+        }
+      ],
+      "emails": [
+        {
+          "EmailType": "W1",
+          "EmailAddress": "priya.nair@synthetic.example",
+          "PrimaryFlag": true
+        }
+      ],
+      "workRelationships": [
+        {
+          "PeriodOfServiceId": 300000005,
+          "PrimaryFlag": true,
+          "WorkerType": "E",
+          "LegalEmployerName": "Synthetic Test LE",
+          "StartDate": "2022-03-14",
+          "TerminationDate": null,
+          "assignments": [
+            {
+              "AssignmentNumber": "ESYN0005",
+              "PrimaryAssignmentFlag": true,
+              "AssignmentStatusType": "ACTIVE_PROCESS",
+              "EffectiveStartDate": "2022-03-14",
+              "DepartmentId": "9003",
+              "DepartmentName": "SYN Data Platform",
+              "LocationCode": "SYN-HYD",
+              "GradeCode": "SYN-G03",
+              "BusinessTitle": "Data Engineer",
+              "JobCode": "SYN_JOB",
+              "managers": [
+                {
+                  "ManagerAssignmentNumber": "ESYN0003",
+                  "ManagerType": "LINE_MANAGER",
+                  "EffectiveStartDate": "2022-03-14"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "PersonId": 100000006,
+      "PersonNumber": "SYN0006",
+      "names": [
+        {
+          "FirstName": "Arjun",
+          "LastName": "Desai",
+          "DisplayName": "Arjun Desai",
+          "LegislationCode": "IN"
+        }
+      ],
+      "emails": [
+        {
+          "EmailType": "W1",
+          "EmailAddress": "arjun.desai@synthetic.example",
+          "PrimaryFlag": true
+        }
+      ],
+      "workRelationships": [
+        {
+          "PeriodOfServiceId": 300000006,
+          "PrimaryFlag": true,
+          "WorkerType": "E",
+          "LegalEmployerName": "Synthetic Test LE",
+          "StartDate": "2023-05-22",
+          "TerminationDate": null,
+          "assignments": [
+            {
+              "AssignmentNumber": "ESYN0006",
+              "PrimaryAssignmentFlag": true,
+              "AssignmentStatusType": "ACTIVE_PROCESS",
+              "EffectiveStartDate": "2023-05-22",
+              "DepartmentId": "9002",
+              "DepartmentName": "SYN Engineering",
+              "LocationCode": "SYN-PUNE",
+              "GradeCode": "SYN-G03",
+              "BusinessTitle": "QA Engineer",
+              "JobCode": "SYN_JOB",
+              "managers": [
+                {
+                  "ManagerAssignmentNumber": "ESYN9999",
+                  "ManagerType": "LINE_MANAGER",
+                  "EffectiveStartDate": "2023-05-22"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "count": 6,
+  "hasMore": true,
+  "limit": 6,
+  "offset": 0,
+  "_note": "SYNTHETIC test data shaped like Oracle HCM REST workers responses. Not real people."
+}
