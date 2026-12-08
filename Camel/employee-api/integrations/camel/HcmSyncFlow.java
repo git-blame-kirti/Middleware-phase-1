@@ -262,7 +262,17 @@ public class HcmSyncFlow extends RouteBuilder {
             resolve(cfg, desired, r, w, "work_location_id", w.locationCode, locIds, "location");
             resolve(cfg, desired, r, w, "grade_id", w.gradeCode, gradeIds, "grade");
             Set<String> force = new HashSet<>();
-            if (leaver) {
+            boolean futureDated = w.terminationDate != null && w.terminationDate.isAfter(today);
+            if (futureDated) {
+                // Same guard as the HRMS terminated-employees script: a leaver date in the future is not processed yet.
+                r.count("leavers.skipped.future_dated");
+                r.change(label(w, cur), "SKIPPED (future_dated)", skipInfo("future_dated", w.terminationDate, cur), null);
+            } else if (leaver && cur.get("termination_date") != null) {
+                // Same guard: someone who already has a termination_date is never touched again.
+                r.count("hcm.leavers");
+                r.count("leavers.skipped.already_terminated");
+                r.change(label(w, cur), "SKIPPED (already_terminated)", skipInfo("already_terminated", w.terminationDate, cur), null);
+            } else if (leaver) {
                 r.count("hcm.leavers");
                 desired.put("status", cfg.leaverStatus);
                 force.add("status");
@@ -1131,6 +1141,14 @@ public class HcmSyncFlow extends RouteBuilder {
         Object get(String c) {
             return values.get(c);
         }
+    }
+
+    private static Map<String, Object> skipInfo(String reason, LocalDate hcmDate, Row cur) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("reason", reason);
+        m.put("hcm_termination_date", str(hcmDate));
+        m.put("oneinspira_termination_date", str(cur.get("termination_date")));
+        return m;
     }
 
     private void put(Config cfg, Map<String, Object> d, String col, Object v) {

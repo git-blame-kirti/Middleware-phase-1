@@ -34,7 +34,10 @@ employees in OneInspira (`InspiraHRDB-UAT`). **By default it only reports (dry r
    Departments, locations and grades are looked up by code and never created.
 4. **Leavers.** HCM termination date reached (or assignment status INACTIVE…) → `status` = `HCM_LEAVER_STATUS`
    (`TERMINATED` by default, or `INACTIVE`; one setting, shown as `leaverRule` in every Flow A report),
-   `is_active=false`, `termination_date`/`date_of_exit`. Nothing is deleted. Active OneInspira employees with no HCM
+   `is_active=false`, `termination_date`/`date_of_exit`. Same guards as the HRMS terminated-employees script: a
+   termination date in the future is skipped (`leavers.skipped.future_dated`), and anyone who already has a
+   `termination_date` in OneInspira is skipped (`leavers.skipped.already_terminated`). Skips show in the report as
+   `SKIPPED (reason)` and write nothing. Nothing is deleted. Active OneInspira employees with no HCM
    match are listed only.
 5. **Managers.** L1 = HCM line manager (resolved through its assignment number), L2 = L1's L1. Loops and managers
    that cannot be matched are left unchanged and reported.
