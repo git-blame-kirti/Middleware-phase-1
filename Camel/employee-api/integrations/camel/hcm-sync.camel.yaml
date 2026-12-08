@@ -6,6 +6,7 @@
 #   GET /hcm-sync/destination-check verifies the writer account and database with a SELECT only
 #   GET /hcm-sync/hcm-check  calls the Oracle HCM workers API once (login from Vault keys hcm_user/hcm_password); returns only status + count
 #   POST /hcm-sync/flow-a/run the sync itself, in HcmSyncFlow.java (dry run unless ?mode=apply and HCM_SYNC_MODE=apply)
+#   POST /hcm-sync/flow-b/run read-only OneInspira-vs-HCM comparison report, in HcmSyncFlow.java (reader login, never writes)
 #
 # Metrics (Prometheus format) on the management port: http://<container>:9876/observe/metrics
 - beans:

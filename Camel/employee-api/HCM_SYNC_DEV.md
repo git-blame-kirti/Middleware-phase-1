@@ -12,6 +12,7 @@ employees in OneInspira (`InspiraHRDB-UAT`). **By default it only reports (dry r
 | `GET  http://127.0.0.1:18080/hcm-sync/destination-check` | Connects as `mw_hcm_writer` (Vault) and runs a SELECT only |
 | `GET  http://127.0.0.1:18080/hcm-sync/hcm-check` | Calls the HCM workers API once with the Vault HCM login; returns status and count only |
 | `POST http://127.0.0.1:18080/hcm-sync/flow-a/run` | **The sync.** Dry run unless `?mode=apply` *and* the service runs with `HCM_SYNC_MODE=apply`. Options: `limit=N`, `personNumbers=A,B` |
+| `POST http://127.0.0.1:18080/hcm-sync/flow-b/run` | **The comparison report (Flow B).** Read-only: lists where OneInspira and HCM disagree. No parameters, no `mode`, never writes |
 | `GET  http://127.0.0.1:18081/observe/metrics` | Prometheus metrics |
 
 ## What Flow A does (`integrations/camel/HcmSyncFlow.java`)
@@ -31,7 +32,8 @@ employees in OneInspira (`InspiraHRDB-UAT`). **By default it only reports (dry r
    base location, L1/L2 manager are `update`; email, date joined, work location are `report`. Passwords, admin/HR
    flags, IDs, DOB, national id, passport, bank and home address columns are refused at start-up.
    Departments, locations and grades are looked up by code and never created.
-4. **Leavers.** HCM termination date reached (or assignment status INACTIVE…) → `status=TERMINATED`,
+4. **Leavers.** HCM termination date reached (or assignment status INACTIVE…) → `status` = `HCM_LEAVER_STATUS`
+   (`TERMINATED` by default, or `INACTIVE`; one setting, shown as `leaverRule` in every Flow A report),
    `is_active=false`, `termination_date`/`date_of_exit`. Nothing is deleted. Active OneInspira employees with no HCM
    match are listed only.
 5. **Managers.** L1 = HCM line manager (resolved through its assignment number), L2 = L1's L1. Loops and managers
@@ -39,6 +41,17 @@ employees in OneInspira (`InspiraHRDB-UAT`). **By default it only reports (dry r
 6. **Report.** Every run writes `/app/evidence/hcm/flow-a-<time>-<id>.json` (and `flow-a-latest.json`) with counts,
    each change as (old, new), warnings and errors. With `HCM_ALERT_ENABLED=true`, failed/partial runs and every
    apply send a mail through `LAB_SMTP_*`.
+
+## What Flow B does (same file)
+
+Read-only reconciliation. It reads `v_employees` and `departments` with the **read-only** login (`mw_reader`, Vault) and
+the HCM workers (same source and match rules as Flow A), and writes nothing to any database. The report
+`/app/evidence/hcm/flow-b-<time>-<id>.json` (and `flow-b-latest.json`) has counts and one line per difference:
+- `matching`, `mismatched` (with `mismatch.first_name|last_name|email|job_title|department|active` counts),
+- `missingInHcm` (active in OneInspira, not in HCM) and `missingInOneInspira` (active in HCM, no match),
+- `match.matched`, `match.unmatched`, `match.ratePercent`.
+A value HCM does not hold is never counted as a difference. Manager differences are not in v_employees; read them in
+the Flow A dry run. Failures (and only failures) send the alert mail when `HCM_ALERT_ENABLED=true`.
 
 ## Vault keys (secret `secret/middleware/hcm-dev`)
 
@@ -72,6 +85,8 @@ docker compose -f docker-compose.hcm-dev.yml --env-file .env.hcm-dev up -d
 curl -s http://127.0.0.1:18080/hcm-sync/hcm-check           # hcm_http 200
 curl -s -X POST "http://127.0.0.1:18080/hcm-sync/flow-a/run?limit=20"   # dry run on real HCM data
 curl -s -X POST  http://127.0.0.1:18080/hcm-sync/flow-a/run             # full dry run: read match.ratePercent
+curl -s -X POST  http://127.0.0.1:18080/hcm-sync/flow-b/run             # comparison report (read-only)
+docker exec camel-hcm-sync cat /app/evidence/hcm/flow-b-latest.json | less
 docker exec camel-hcm-sync cat /app/evidence/hcm/flow-a-latest.json | less
 ```
 
@@ -96,4 +111,4 @@ docker compose -f docker-compose.hcm-dev.yml --env-file .env.hcm-dev down      #
 - Start-up stops with a Vault error: check `VAULT_TOKEN` in `.env.hcm-dev`.
 - Start-up stops with `hcm.map.employees: column '…' cannot be mapped`: a forbidden or unknown column was added.
 - Flow A `FAILED` with `HCM HTTP 401`: wrong `hcm_user`/`hcm_password` in Vault; `403`: account lacks workers API access.
-- Flow A `409`: a run is already in progress.
+- Flow A or B `409`: a run is already in progress (only one run at a time).

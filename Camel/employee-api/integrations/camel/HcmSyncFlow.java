@@ -1,6 +1,7 @@
 // HCM -> OneInspira sync (Flow A), wired into the camel-hcm-sync runtime next to hcm-sync.camel.yaml.
 //
-//   POST /hcm-sync/flow-a/run?mode=dry-run|apply&limit=N&personNumbers=A,B
+//   POST /hcm-sync/flow-a/run?mode=dry-run|apply&limit=N&personNumbers=A,B   (HCM -> OneInspira, updates)
+//   POST /hcm-sync/flow-b/run                                                (OneInspira vs HCM report, read-only)
 //
 // Source:      Oracle HCM REST "workers" (paged, Basic auth, login from Vault) when HCM_API_ENABLED=true;
 //              otherwise the synthetic sample files in hcm-fixtures/ (to test the destination wiring without HCM).
@@ -10,6 +11,7 @@
 // hcm.map.employees are compared or written; a fixed forbidden list can never be written; people who cannot be
 // matched are skipped and listed; people missing from HCM are reported, never deactivated. Every run writes a JSON
 // report to /app/evidence/hcm/.
+// Flow B never writes: it reads v_employees and departments with the READ-ONLY login (hcmReaderDs) and lists differences.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -88,6 +90,8 @@ public class HcmSyncFlow extends RouteBuilder {
 
         from("platform-http:/hcm-sync/flow-a/run?httpMethodRestrict=POST").routeId("hcm-flow-a")
                 .process(this::httpRun);
+        from("platform-http:/hcm-sync/flow-b/run?httpMethodRestrict=POST").routeId("hcm-flow-b")
+                .process(this::httpRunB);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -127,7 +131,7 @@ public class HcmSyncFlow extends RouteBuilder {
             running.set(false);
         }
         String file = saveReport(cfg, r);
-        LOG.info("HCM_SYNC flow-a {} {} counts={} report={}", r.mode, r.status, r.counts, file);
+        LOG.info("HCM_SYNC {} {} {} counts={} report={}", r.flow, r.mode, r.status, r.counts, file);
         maybeMail(cfg, r, file);
         Map<String, Object> summary = r.summary();
         summary.put("report", file);
@@ -139,9 +143,11 @@ public class HcmSyncFlow extends RouteBuilder {
     // The flow
 
     Report run(Config cfg, boolean apply, Set<String> wanted, int limit) {
-        Report r = new Report(apply ? "apply" : "dry-run");
+        Report r = new Report("flow-a", apply ? "apply" : "dry-run");
         r.scope.put("source", cfg.apiEnabled ? "HCM REST " + cfg.baseUrl : "fixtures " + cfg.fixturesDir);
         r.scope.put("match", cfg.matchDescribe());
+        r.scope.put("leaverRule", "leaver -> status=" + cfg.leaverStatus + (cfg.leaverSetInactive ? ", is_active=false" : "")
+                + (cfg.leaverSetDates ? ", termination_date and date_of_exit from HCM" : ""));
         r.scope.put("personNumbers", new ArrayList<>(wanted));
         r.scope.put("limit", limit);
         try {
@@ -430,6 +436,156 @@ public class HcmSyncFlow extends RouteBuilder {
             r.error("UPDATE_FAILED", key, firstLine(e));
             r.change(key, "UPDATE FAILED", upd, firstLine(e));
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Flow B: OneInspira vs HCM reconciliation report. Read-only: SELECT through the reader login, no writes anywhere.
+
+    void httpRunB(Exchange ex) throws Exception {
+        Config cfg = Config.load(this::prop);
+        ex.getMessage().getHeaders().clear();
+        ex.getMessage().setHeader(Exchange.CONTENT_TYPE, "application/json");
+        if (!running.compareAndSet(false, true)) {
+            ex.getMessage().setHeader(Exchange.HTTP_RESPONSE_CODE, 409);
+            ex.getMessage().setBody("{\"status\":\"ERROR\",\"message\":\"another run is in progress\"}");
+            return;
+        }
+        Report r;
+        try {
+            r = runB(cfg);
+        } finally {
+            running.set(false);
+        }
+        String file = saveReport(cfg, r);
+        LOG.info("HCM_SYNC {} {} {} counts={} report={}", r.flow, r.mode, r.status, r.counts, file);
+        maybeMail(cfg, r, file);
+        Map<String, Object> summary = r.summary();
+        summary.put("report", file);
+        ex.getMessage().setHeader(Exchange.HTTP_RESPONSE_CODE, "FAILED".equals(r.status) ? 500 : 200);
+        ex.getMessage().setBody(JSON.writeValueAsString(summary));
+    }
+
+    Report runB(Config cfg) {
+        Report r = new Report("flow-b", "report");
+        r.scope.put("source", cfg.apiEnabled ? "HCM REST " + cfg.baseUrl : "fixtures " + cfg.fixturesDir);
+        r.scope.put("match", cfg.matchDescribe());
+        try {
+            executeB(cfg, r);
+        } catch (Exception e) {
+            LOG.warn("HCM_SYNC flow-b failed: {}: {}", e.getClass().getName(), firstLine(e));
+            r.fatal = e.getClass().getSimpleName() + ": " + firstLine(e);
+        }
+        r.finish();
+        return r;
+    }
+
+    private void executeB(Config cfg, Report r) throws Exception {
+        LocalDate today = LocalDate.now();
+        DataSource reader = getContext().getRegistry().lookupByNameAndType("hcmReaderDs", DataSource.class);
+        if (reader == null) {
+            throw new IllegalStateException("bean hcmReaderDs not found");
+        }
+        List<Worker> workers = cfg.apiEnabled ? new HcmClient(cfg).workers() : readFixtures(Path.of(cfg.fixturesDir));
+        Map<String, Row> oi = loadView(reader);
+        Matcher m = new Matcher(cfg);
+        Set<String> ambiguous = new HashSet<>();
+        Map<String, Row> index = m.index(oi.values(), ambiguous);
+        Map<String, String> deptCodeById = new HashMap<>();
+        loadIds(reader, "departments", "code").forEach((code, id) -> deptCodeById.put(id.toString(), code));
+
+        // HCM workers keyed by the OneInspira employee_id they match; the others by "HCM <person number>"
+        Map<String, Worker> hcmBy = new LinkedHashMap<>();
+        Set<String> seen = new HashSet<>();
+        for (Worker w : workers) {
+            if (w.personNumber == null || !seen.add(w.personNumber)) {
+                continue;
+            }
+            String k = m.key(w);
+            Row row = k == null ? null : index.get(k);
+            hcmBy.putIfAbsent(row != null ? String.valueOf(row.get("employee_id")) : "HCM " + w.personNumber, w);
+        }
+        r.count("hcm.workers", hcmBy.size());
+        r.count("oneinspira.employees", oi.size());
+        long matched = hcmBy.keySet().stream().filter(oi::containsKey).count();
+        r.count("match.matched", (int) matched);
+        r.count("match.unmatched", hcmBy.size() - (int) matched);
+        r.count("match.ratePercent", hcmBy.isEmpty() ? 0 : (int) Math.round(100.0 * matched / hcmBy.size()));
+
+        int listed = 0;
+        for (Map.Entry<String, Row> e : oi.entrySet()) {
+            Row row = e.getValue();
+            Worker w = hcmBy.get(e.getKey());
+            boolean oiActive = !inactive(row);
+            if (w == null) {
+                if (oiActive) {
+                    r.count("missingInHcm");
+                    if (listed++ < MAX_LISTED) {
+                        r.change(e.getKey(), "REPORT_ONLY", Map.of("difference", "active in OneInspira, not in HCM"), null);
+                    }
+                }
+                continue;
+            }
+            Map<String, Object> diff = new LinkedHashMap<>();
+            cmpB(diff, "first_name", row.get("first_name"), w.firstName);
+            cmpB(diff, "last_name", row.get("last_name"), w.lastName);
+            cmpB(diff, "email", row.get("email"), w.workEmail);
+            cmpB(diff, "job_title", row.get("job_title"), w.jobTitle);
+            Object deptId = row.get("department_id");
+            cmpB(diff, "department", deptId == null ? null : deptCodeById.get(deptId.toString()), cfg.deptCode(w));
+            boolean hcmActive = !w.isLeaver(today);
+            if (hcmActive != oiActive) {
+                diff.put("active", Arrays.asList(String.valueOf(oiActive), String.valueOf(hcmActive)));
+            }
+            if (diff.isEmpty()) {
+                r.count("matching");
+            } else {
+                r.count("mismatched");
+                diff.keySet().forEach(k -> r.count("mismatch." + k));
+                if (listed++ < MAX_LISTED) {
+                    r.change(e.getKey(), "REPORT_ONLY", diff, null);
+                }
+            }
+        }
+        for (Map.Entry<String, Worker> e : hcmBy.entrySet()) {
+            if (!oi.containsKey(e.getKey()) && !e.getValue().isLeaver(today)) {
+                r.count("missingInOneInspira");
+                if (listed++ < MAX_LISTED) {
+                    r.change(e.getKey(), "REPORT_ONLY", Map.of("difference", "active in HCM, no OneInspira match (" + cfg.matchDescribe() + ")"), null);
+                }
+            }
+        }
+        if (listed > MAX_LISTED) {
+            r.warn("LIST_TRUNCATED", "report", "only the first " + MAX_LISTED + " differences are listed; counts are complete");
+        }
+    }
+
+    /** Only HCM values that exist are compared: an empty HCM field is never a difference. */
+    private static void cmpB(Map<String, Object> diff, String col, Object oi, Object hcm) {
+        if (hcm != null && !same(col, oi, hcm)) {
+            diff.put(col, Arrays.asList(str(oi), str(hcm)));
+        }
+    }
+
+    /** v_employees (readable by the reader login), keyed by employee_id. */
+    static Map<String, Row> loadView(DataSource ds) throws Exception {
+        List<String> cols = List.of("first_name", "last_name", "email", "department_id", "job_title", "is_active", "status");
+        StringBuilder sql = new StringBuilder("SELECT id, employee_id");
+        cols.forEach(c -> sql.append(", ").append(ident(c)));
+        sql.append(" FROM v_employees");
+        Map<String, Row> out = new LinkedHashMap<>();
+        try (Connection c = ds.getConnection(); PreparedStatement ps = c.prepareStatement(sql.toString());
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> v = new LinkedHashMap<>();
+                v.put("employee_id", rs.getString(2));
+                for (int i = 0; i < cols.size(); i++) {
+                    Object o = rs.getObject(3 + i);
+                    v.put(cols.get(i), o instanceof org.postgresql.util.PGobject pg ? pg.getValue() : o);
+                }
+                out.put(rs.getString(2), new Row(UUID.fromString(rs.getString(1)), v));
+            }
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -803,7 +959,10 @@ public class HcmSyncFlow extends RouteBuilder {
                 throw new IllegalStateException("hcm.match: hcm-field must be PersonNumber, AssignmentNumber or WorkEmail; oneinspira-column employee_id or email");
             }
             c.deptCodeFrom = p.apply("hcm.department.code-from");
-            c.leaverStatus = p.apply("hcm.leaver.status");
+            c.leaverStatus = p.apply("hcm.leaver.status").toUpperCase();
+            if (!Set.of("TERMINATED", "INACTIVE").contains(c.leaverStatus)) {
+                throw new IllegalStateException("hcm.leaver.status must be TERMINATED or INACTIVE");
+            }
             c.leaverSetInactive = Boolean.parseBoolean(p.apply("hcm.leaver.set-inactive"));
             c.leaverSetDates = Boolean.parseBoolean(p.apply("hcm.leaver.set-dates"));
             c.alertEnabled = Boolean.parseBoolean(p.apply("hcm.alert.enabled"));
@@ -850,6 +1009,7 @@ public class HcmSyncFlow extends RouteBuilder {
 
     static final class Report {
         final String runId = UUID.randomUUID().toString();
+        final String flow;
         final String mode;
         final String startedAt = Instant.now().toString();
         String finishedAt;
@@ -861,7 +1021,8 @@ public class HcmSyncFlow extends RouteBuilder {
         final List<Map<String, Object>> warnings = new ArrayList<>();
         final List<Map<String, Object>> errors = new ArrayList<>();
 
-        Report(String mode) {
+        Report(String flow, String mode) {
+            this.flow = flow;
             this.mode = mode;
         }
 
@@ -910,7 +1071,7 @@ public class HcmSyncFlow extends RouteBuilder {
         Map<String, Object> summary() {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("runId", runId);
-            m.put("flow", "flow-a");
+            m.put("flow", flow);
             m.put("mode", mode);
             m.put("status", status);
             m.put("startedAt", startedAt);
@@ -936,11 +1097,11 @@ public class HcmSyncFlow extends RouteBuilder {
         try {
             Path dir = Path.of(cfg.evidenceDir);
             Files.createDirectories(dir);
-            String name = "flow-a-" + DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
+            String name = r.flow + "-" + DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
                     .format(Instant.parse(r.startedAt)) + "-" + r.runId.substring(0, 8) + ".json";
             Path p = dir.resolve(name);
             JSON.writeValue(p.toFile(), r.full());
-            Files.copy(p, dir.resolve("flow-a-latest.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(p, dir.resolve(r.flow + "-latest.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             return p.toString();
         } catch (Exception e) {
             LOG.warn("HCM_SYNC could not write the report: {}", e.getClass().getSimpleName());
@@ -952,7 +1113,7 @@ public class HcmSyncFlow extends RouteBuilder {
         if (!cfg.alertEnabled || ("SUCCESS".equals(r.status) && !"apply".equals(r.mode))) {
             return;
         }
-        String subject = "[camel-hcm-sync] Flow A " + r.mode + " " + r.status;
+        String subject = "[camel-hcm-sync] " + (r.flow.equals("flow-b") ? "Flow B " : "Flow A ") + r.mode + " " + r.status;
         String body = "Run " + r.runId + "\nMode: " + r.mode + "  Status: " + r.status
                 + (r.fatal == null ? "" : "\nFAILED: " + r.fatal) + "\nCounts: " + r.counts + "\nReport: " + file + "\n";
         try {
