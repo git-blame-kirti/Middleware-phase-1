@@ -181,7 +181,7 @@ public class HcmSyncFlow extends RouteBuilder {
         }
 
         // ---- destination: reference tables (read only) and employees ----
-        Map<String, UUID> deptIds = loadIds(writer, "departments", "code");
+        Map<String, UUID> deptIds = loadIds(writer, "departments", "name");
         Map<String, UUID> locIds = loadIds(writer, "locations", "location_code");
         Map<String, UUID> gradeIds = loadIds(writer, "grades", "code");
         List<String> cols = new ArrayList<>(cfg.columns.keySet());
@@ -501,7 +501,7 @@ public class HcmSyncFlow extends RouteBuilder {
         Set<String> ambiguous = new HashSet<>();
         Map<String, Row> index = m.index(oi.values(), ambiguous);
         Map<String, String> deptCodeById = new HashMap<>();
-        loadIds(reader, "departments", "code").forEach((code, id) -> deptCodeById.put(id.toString(), code));
+        loadIds(reader, "departments", "name").forEach((code, id) -> deptCodeById.put(id.toString(), code));
 
         // HCM workers keyed by the OneInspira employee_id they match; the others by "HCM <person number>"
         Map<String, Worker> hcmBy = new LinkedHashMap<>();
@@ -608,7 +608,7 @@ public class HcmSyncFlow extends RouteBuilder {
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 if (rs.getString(2) != null) {
-                    out.put(rs.getString(2), UUID.fromString(rs.getString(1)));
+                    out.put(rs.getString(2).trim(), UUID.fromString(rs.getString(1)));
                 }
             }
         }
