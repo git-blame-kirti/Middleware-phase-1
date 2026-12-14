@@ -747,7 +747,7 @@ public class HcmSyncFlow extends RouteBuilder {
         private JsonNode page(int offset, int pageNo, boolean withTotal) throws Exception {
             String url = cfg.baseUrl.replaceAll("/+$", "") + cfg.workersPath + "?onlyData=true&expand="
                     + URLEncoder.encode(cfg.workersExpand, StandardCharsets.UTF_8)
-                    + "&limit=" + cfg.pageSize + "&offset=" + offset + (withTotal ? "&totalResults=true" : "");
+                    + "&orderBy=PersonNumber:asc&limit=" + cfg.pageSize + "&offset=" + offset + (withTotal ? "&totalResults=true" : "");
             long t0 = System.currentTimeMillis();
             JsonNode body = get(url);
             LOG.info("HCM_SYNC HCM page {} (offset {}): {} workers in {} ms",
