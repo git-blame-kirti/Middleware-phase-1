@@ -692,19 +692,24 @@ public class HcmSyncFlow extends RouteBuilder {
             }
             this.cfg = cfg;
         }
-
-        List<Worker> workers() throws Exception {
+            List<Worker> workers() throws Exception {
             List<Worker> out = new ArrayList<>();
             int offset = 0;
+            long start = System.currentTimeMillis();
             for (int page = 0; page < 10_000; page++) {
                 String url = cfg.baseUrl.replaceAll("/+$", "") + cfg.workersPath + "?onlyData=true&expand="
                         + URLEncoder.encode(cfg.workersExpand, StandardCharsets.UTF_8)
                         + "&limit=" + cfg.pageSize + "&offset=" + offset;
+                long t0 = System.currentTimeMillis();
                 JsonNode body = get(url);
                 JsonNode items = body.path("items");
+                LOG.info("HCM_SYNC HCM page {} (offset {}): {} workers in {} ms",
+                        page + 1, offset, items.size(), System.currentTimeMillis() - t0);
                 items.forEach(n -> out.add(Worker.from(n)));
                 int count = body.path("count").asInt(items.size());
                 if (!body.path("hasMore").asBoolean(false) || count == 0) {
+                    LOG.info("HCM_SYNC HCM fetch done: {} workers, {} pages, {} s",
+                            out.size(), page + 1, (System.currentTimeMillis() - start) / 1000);
                     return out;
                 }
                 offset += count;
