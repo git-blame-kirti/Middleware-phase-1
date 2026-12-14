@@ -184,7 +184,12 @@ public class HcmSyncFlow extends RouteBuilder {
         }
 
         // ---- destination: reference tables (read only) and employees ----
-        Map<String, UUID> deptIds = loadIds(writer, "departments", "name");
+                Set<String> dupDepts = new HashSet<>();
+        Map<String, UUID> deptIds = loadIds(writer, "departments", "name", dupDepts);
+        if (!dupDepts.isEmpty()) {
+            r.count("oneinspira.departments.duplicateNames", dupDepts.size());
+            dupDepts.forEach(d -> r.warn("AMBIGUOUS_DEPARTMENT", d, "department name occurs more than once in OneInspira; never used for matching"));
+        }
         Map<String, UUID> locIds = loadIds(writer, "locations", "location_code");
         Map<String, UUID> gradeIds = loadIds(writer, "grades", "code");
         List<String> cols = new ArrayList<>(cfg.columns.keySet());
@@ -260,7 +265,11 @@ public class HcmSyncFlow extends RouteBuilder {
             put(cfg, desired, "email", w.workEmail);
             put(cfg, desired, "job_title", w.jobTitle);
             put(cfg, desired, "date_joined", w.startDate);
-            resolve(cfg, desired, r, w, "department_id", cfg.deptCode(w), deptIds, "department");
+            if (dupDepts.contains(cfg.deptCode(w))) {
+                r.count("department.ambiguous.skipped"); // name occurs twice in OneInspira: department left unchanged
+            } else {
+                resolve(cfg, desired, r, w, "department_id", cfg.deptCode(w), deptIds, "department");
+            }
             resolve(cfg, desired, r, w, "base_location_id", w.locationCode, locIds, "location");
             resolve(cfg, desired, r, w, "work_location_id", w.locationCode, locIds, "location");
             resolve(cfg, desired, r, w, "grade_id", w.gradeCode, gradeIds, "grade");
@@ -605,19 +614,30 @@ public class HcmSyncFlow extends RouteBuilder {
     // Destination SQL (allow-listed identifiers + bound values only)
 
     static Map<String, UUID> loadIds(DataSource ds, String table, String keyCol) throws Exception {
+        return loadIds(ds, table, keyCol, new HashSet<>());
+    }
+
+    /** Like above; a value that occurs more than once is left out of the map and added to duplicates. */
+    static Map<String, UUID> loadIds(DataSource ds, String table, String keyCol, Set<String> duplicates) throws Exception {
         Map<String, UUID> out = new HashMap<>();
         try (Connection c = ds.getConnection();
              PreparedStatement ps = c.prepareStatement("SELECT id, " + ident(keyCol) + " FROM " + ident(table));
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 if (rs.getString(2) != null) {
-                    out.put(rs.getString(2).trim(), UUID.fromString(rs.getString(1)));
+                    String key = rs.getString(2).trim();
+                    if (duplicates.contains(key)) {
+                        continue;
+                    }
+                    if (out.put(key, UUID.fromString(rs.getString(1))) != null) {
+                        out.remove(key);
+                        duplicates.add(key);
+                    }
                 }
             }
         }
         return out;
     }
-
     static Map<String, Row> loadEmployees(DataSource ds, List<String> cols) throws Exception {
         StringBuilder sql = new StringBuilder("SELECT id, employee_id");
         for (String col : cols) {
