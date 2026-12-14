@@ -51,6 +51,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -692,30 +695,72 @@ public class HcmSyncFlow extends RouteBuilder {
             }
             this.cfg = cfg;
         }
-            List<Worker> workers() throws Exception {
-            List<Worker> out = new ArrayList<>();
-            int offset = 0;
+                /**
+         * All HCM workers, page by page. With HCM_PARALLEL above 1, page 1 asks HCM for the total and the other
+         * pages are fetched at the same time (that many at once); with 1, one page after another as before.
+         */
+        List<Worker> workers() throws Exception {
             long start = System.currentTimeMillis();
-            for (int page = 0; page < 10_000; page++) {
-                String url = cfg.baseUrl.replaceAll("/+$", "") + cfg.workersPath + "?onlyData=true&expand="
-                        + URLEncoder.encode(cfg.workersExpand, StandardCharsets.UTF_8)
-                        + "&limit=" + cfg.pageSize + "&offset=" + offset;
-                long t0 = System.currentTimeMillis();
-                JsonNode body = get(url);
-                JsonNode items = body.path("items");
-                LOG.info("HCM_SYNC HCM page {} (offset {}): {} workers in {} ms",
-                        page + 1, offset, items.size(), System.currentTimeMillis() - t0);
-                items.forEach(n -> out.add(Worker.from(n)));
-                int count = body.path("count").asInt(items.size());
+            List<Worker> out = new ArrayList<>();
+            boolean parallel = cfg.parallel > 1;
+            JsonNode first = page(0, 1, parallel);
+            first.path("items").forEach(n -> out.add(Worker.from(n)));
+            int step = first.path("count").asInt(first.path("items").size());
+            if (!first.path("hasMore").asBoolean(false) || step == 0) {
+                return done(out, 1, start);
+            }
+            int total = first.path("totalResults").asInt(-1);
+            if (parallel && total > step) {
+                List<Integer> offsets = new ArrayList<>();
+                for (int off = step; off < total; off += step) {
+                    offsets.add(off);
+                }
+                ExecutorService pool = Executors.newFixedThreadPool(Math.min(cfg.parallel, offsets.size()));
+                try {
+                    List<Future<JsonNode>> pages = new ArrayList<>();
+                    for (int i = 0; i < offsets.size(); i++) {
+                        int off = offsets.get(i);
+                        int pageNo = i + 2;
+                        pages.add(pool.submit(() -> page(off, pageNo, false)));
+                    }
+                    for (Future<JsonNode> f : pages) {
+                        f.get().path("items").forEach(n -> out.add(Worker.from(n)));
+                    }
+                } finally {
+                    pool.shutdownNow();
+                }
+                return done(out, offsets.size() + 1, start);
+            }
+            int offset = step;
+            for (int pageNo = 2; pageNo <= 10_000; pageNo++) {
+                JsonNode body = page(offset, pageNo, false);
+                body.path("items").forEach(n -> out.add(Worker.from(n)));
+                int count = body.path("count").asInt(body.path("items").size());
                 if (!body.path("hasMore").asBoolean(false) || count == 0) {
-                    LOG.info("HCM_SYNC HCM fetch done: {} workers, {} pages, {} s",
-                            out.size(), page + 1, (System.currentTimeMillis() - start) / 1000);
-                    return out;
+                    return done(out, pageNo, start);
                 }
                 offset += count;
             }
             throw new IOException("HCM paging did not end");
         }
+
+        private JsonNode page(int offset, int pageNo, boolean withTotal) throws Exception {
+            String url = cfg.baseUrl.replaceAll("/+$", "") + cfg.workersPath + "?onlyData=true&expand="
+                    + URLEncoder.encode(cfg.workersExpand, StandardCharsets.UTF_8)
+                    + "&limit=" + cfg.pageSize + "&offset=" + offset + (withTotal ? "&totalResults=true" : "");
+            long t0 = System.currentTimeMillis();
+            JsonNode body = get(url);
+            LOG.info("HCM_SYNC HCM page {} (offset {}): {} workers in {} ms",
+                    pageNo, offset, body.path("items").size(), System.currentTimeMillis() - t0);
+            return body;
+        }
+
+        private List<Worker> done(List<Worker> out, int pages, long start) {
+            LOG.info("HCM_SYNC HCM fetch done: {} workers, {} pages, {} s (parallel {})",
+                    out.size(), pages, (System.currentTimeMillis() - start) / 1000, cfg.parallel);
+            return out;
+        }
+ 
 
         /** 3 attempts (1 s, 2 s) on I/O errors, 429 and 5xx; one extra try on 401; other 4xx fail at once. */
         JsonNode get(String url) throws Exception {
@@ -924,6 +969,7 @@ public class HcmSyncFlow extends RouteBuilder {
         String serviceMode, baseUrl, workersPath, workersExpand, username, password, fixturesDir, evidenceDir;
         boolean apiEnabled;
         int pageSize;
+        int parallel;
         Map<String, String> columns = new LinkedHashMap<>();
         String matchHcmField, matchPrefix, matchColumn, matchLookupFile;
         boolean matchLookupOnly;
@@ -943,6 +989,8 @@ public class HcmSyncFlow extends RouteBuilder {
             c.workersPath = p.apply("hcm.workers.path");
             c.workersExpand = p.apply("hcm.workers.expand");
             c.pageSize = Integer.parseInt(p.apply("hcm.page.size"));
+            String par = p.apply("hcm.parallel");
+            c.parallel = par.isEmpty() ? 1 : Math.max(1, Integer.parseInt(par));
             c.username = p.apply("hcm.username");
             c.password = p.apply("hcm.password");
             c.fixturesDir = p.apply("hcm.fixtures.dir");
