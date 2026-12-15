@@ -200,6 +200,7 @@ public class HcmSyncFlow extends RouteBuilder {
         }
         Map<String, Row> oiByEmpId = loadEmployees(writer, cols);
         r.count("oneinspira.employees", oiByEmpId.size());
+        exclude(cfg, oiByEmpId, r);
 
         // ---- match ----
         Matcher m = new Matcher(cfg);
@@ -509,6 +510,7 @@ public class HcmSyncFlow extends RouteBuilder {
         }
         List<Worker> workers = cfg.apiEnabled ? new HcmClient(cfg).workers() : readFixtures(Path.of(cfg.fixturesDir));
         Map<String, Row> oi = loadView(reader);
+        exclude(cfg, oi, r);
         Matcher m = new Matcher(cfg);
         Set<String> ambiguous = new HashSet<>();
         Map<String, Row> index = m.index(oi.values(), ambiguous);
@@ -990,6 +992,7 @@ public class HcmSyncFlow extends RouteBuilder {
         boolean apiEnabled;
         int pageSize;
         int parallel;
+        Set<String> excludeIds = new HashSet<>();
         Map<String, String> columns = new LinkedHashMap<>();
         String matchHcmField, matchPrefix, matchColumn, matchLookupFile;
         boolean matchLookupOnly;
@@ -1015,6 +1018,11 @@ public class HcmSyncFlow extends RouteBuilder {
             c.password = p.apply("hcm.password");
             c.fixturesDir = p.apply("hcm.fixtures.dir");
             c.evidenceDir = p.apply("hcm.evidence.dir");
+            for (String id : p.apply("hcm.exclude.employee-ids").split(",")) {
+                if (!id.isBlank()) {
+                    c.excludeIds.add(id.trim());
+                }
+            }
             for (String pair : p.apply("hcm.map.employees").split(",")) {
                 String[] kv = pair.trim().split(":");
                 if (kv.length != 2) {
@@ -1262,6 +1270,14 @@ public class HcmSyncFlow extends RouteBuilder {
         }
         String s = o.toString().trim();
         return s.isEmpty() ? null : s;
+    }
+        /** Employees listed in hcm.exclude.employee-ids (system/test accounts) are never matched, compared or written. */
+    private static void exclude(Config cfg, Map<String, Row> oi, Report r) {
+        for (String id : cfg.excludeIds) {
+            if (oi.remove(id) != null) {
+                r.count("oneinspira.excluded");
+            }
+        }
     }
 
     static boolean inactive(Row row) {

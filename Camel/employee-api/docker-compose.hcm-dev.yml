@@ -30,6 +30,7 @@ services:
       HCM_WORKERS_PATH: ${HCM_WORKERS_PATH:-/hcmRestApi/resources/11.13.18.05/workers}
       HCM_PAGE_SIZE: ${HCM_PAGE_SIZE:-100}
       HCM_PARALLEL: ${HCM_PARALLEL:-1}
+      HCM_EXCLUDE_IDS: ${HCM_EXCLUDE_IDS:-1}
       HCM_SYNC_MODE: ${HCM_SYNC_MODE:-dry-run}
       HCM_MATCH_HCM_FIELD: ${HCM_MATCH_HCM_FIELD:-PersonNumber}
       HCM_MATCH_PREFIX: ${HCM_MATCH_PREFIX:-}
