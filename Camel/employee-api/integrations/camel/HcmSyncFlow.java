@@ -184,7 +184,12 @@ public class HcmSyncFlow extends RouteBuilder {
         }
 
         // ---- destination: reference tables (read only) and employees ----
-        Map<String, UUID> deptIds = loadIds(writer, "departments", "name");
+                Set<String> dupDepts = new HashSet<>();
+        Map<String, UUID> deptIds = loadIds(writer, "departments", "name", dupDepts);
+        if (!dupDepts.isEmpty()) {
+            r.count("oneinspira.departments.duplicateNames", dupDepts.size());
+            dupDepts.forEach(d -> r.warn("AMBIGUOUS_DEPARTMENT", d, "department name occurs more than once in OneInspira; never used for matching"));
+        }
         Map<String, UUID> locIds = loadIds(writer, "locations", "location_code");
         Map<String, UUID> gradeIds = loadIds(writer, "grades", "code");
         List<String> cols = new ArrayList<>(cfg.columns.keySet());
@@ -195,6 +200,7 @@ public class HcmSyncFlow extends RouteBuilder {
         }
         Map<String, Row> oiByEmpId = loadEmployees(writer, cols);
         r.count("oneinspira.employees", oiByEmpId.size());
+        exclude(cfg, oiByEmpId, r);
 
         // ---- match ----
         Matcher m = new Matcher(cfg);
@@ -260,7 +266,11 @@ public class HcmSyncFlow extends RouteBuilder {
             put(cfg, desired, "email", w.workEmail);
             put(cfg, desired, "job_title", w.jobTitle);
             put(cfg, desired, "date_joined", w.startDate);
-            resolve(cfg, desired, r, w, "department_id", cfg.deptCode(w), deptIds, "department");
+            if (dupDepts.contains(cfg.deptCode(w))) {
+                r.count("department.ambiguous.skipped"); // name occurs twice in OneInspira: department left unchanged
+            } else {
+                resolve(cfg, desired, r, w, "department_id", cfg.deptCode(w), deptIds, "department");
+            }
             resolve(cfg, desired, r, w, "base_location_id", w.locationCode, locIds, "location");
             resolve(cfg, desired, r, w, "work_location_id", w.locationCode, locIds, "location");
             resolve(cfg, desired, r, w, "grade_id", w.gradeCode, gradeIds, "grade");
@@ -500,6 +510,7 @@ public class HcmSyncFlow extends RouteBuilder {
         }
         List<Worker> workers = cfg.apiEnabled ? new HcmClient(cfg).workers() : readFixtures(Path.of(cfg.fixturesDir));
         Map<String, Row> oi = loadView(reader);
+        exclude(cfg, oi, r);
         Matcher m = new Matcher(cfg);
         Set<String> ambiguous = new HashSet<>();
         Map<String, Row> index = m.index(oi.values(), ambiguous);
@@ -605,19 +616,30 @@ public class HcmSyncFlow extends RouteBuilder {
     // Destination SQL (allow-listed identifiers + bound values only)
 
     static Map<String, UUID> loadIds(DataSource ds, String table, String keyCol) throws Exception {
+        return loadIds(ds, table, keyCol, new HashSet<>());
+    }
+
+    /** Like above; a value that occurs more than once is left out of the map and added to duplicates. */
+    static Map<String, UUID> loadIds(DataSource ds, String table, String keyCol, Set<String> duplicates) throws Exception {
         Map<String, UUID> out = new HashMap<>();
         try (Connection c = ds.getConnection();
              PreparedStatement ps = c.prepareStatement("SELECT id, " + ident(keyCol) + " FROM " + ident(table));
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 if (rs.getString(2) != null) {
-                    out.put(rs.getString(2).trim(), UUID.fromString(rs.getString(1)));
+                    String key = rs.getString(2).trim();
+                    if (duplicates.contains(key)) {
+                        continue;
+                    }
+                    if (out.put(key, UUID.fromString(rs.getString(1))) != null) {
+                        out.remove(key);
+                        duplicates.add(key);
+                    }
                 }
             }
         }
         return out;
     }
-
     static Map<String, Row> loadEmployees(DataSource ds, List<String> cols) throws Exception {
         StringBuilder sql = new StringBuilder("SELECT id, employee_id");
         for (String col : cols) {
@@ -970,6 +992,7 @@ public class HcmSyncFlow extends RouteBuilder {
         boolean apiEnabled;
         int pageSize;
         int parallel;
+        Set<String> excludeIds = new HashSet<>();
         Map<String, String> columns = new LinkedHashMap<>();
         String matchHcmField, matchPrefix, matchColumn, matchLookupFile;
         boolean matchLookupOnly;
@@ -995,6 +1018,11 @@ public class HcmSyncFlow extends RouteBuilder {
             c.password = p.apply("hcm.password");
             c.fixturesDir = p.apply("hcm.fixtures.dir");
             c.evidenceDir = p.apply("hcm.evidence.dir");
+            for (String id : p.apply("hcm.exclude.employee-ids").split(",")) {
+                if (!id.isBlank()) {
+                    c.excludeIds.add(id.trim());
+                }
+            }
             for (String pair : p.apply("hcm.map.employees").split(",")) {
                 String[] kv = pair.trim().split(":");
                 if (kv.length != 2) {
@@ -1242,6 +1270,14 @@ public class HcmSyncFlow extends RouteBuilder {
         }
         String s = o.toString().trim();
         return s.isEmpty() ? null : s;
+    }
+        /** Employees listed in hcm.exclude.employee-ids (system/test accounts) are never matched, compared or written. */
+    private static void exclude(Config cfg, Map<String, Row> oi, Report r) {
+        for (String id : cfg.excludeIds) {
+            if (oi.remove(id) != null) {
+                r.count("oneinspira.excluded");
+            }
+        }
     }
 
     static boolean inactive(Row row) {
